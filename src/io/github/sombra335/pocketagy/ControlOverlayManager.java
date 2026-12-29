@@ -54,6 +54,10 @@ public class ControlOverlayManager {
         void onStopRequested();
     }
 
+    public interface ApprovalCallback {
+        void onDecision(String decision); // "allow_once" | "allow_session" | "deny"
+    }
+
     private static final int DEFAULT_ACTING_COLOR = Color.parseColor("#8B5CF6");
     private static final int DEFAULT_THINKING_COLOR = Color.parseColor("#F59E0B");
     private static final int CAPTURE_BLINK_COLOR = Color.WHITE;
@@ -63,6 +67,10 @@ public class ControlOverlayManager {
     private final DisplayManager displayManager;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final StopCallback stopCallback;
+
+    private WindowManager approvalWindowManager;
+    private View approvalView;
+    private Runnable approvalTimeoutRunnable;
 
     private WindowManager borderWindowManager;
     private BorderFrameView borderView;
@@ -342,6 +350,182 @@ public class ControlOverlayManager {
         });
     }
 
+    /**
+     * Displays a sleek matte-obsidian MCP-style floating approval card asking the user
+     * whether Pocket AGY may perform the requested phone/DeX control action.
+     * Auto-denies after 30 seconds for safety.
+     */
+    public void showControlApprovalPrompt(
+            final String actionLabel,
+            final String commandPreview,
+            final int displayId,
+            final ApprovalCallback callback) {
+        mainHandler.post(() -> {
+            dismissControlApprovalImmediate();
+            if (!Settings.canDrawOverlays(ctx)) {
+                if (callback != null) callback.onDecision("no_overlay");
+                return;
+            }
+            int resolvedDisplay = resolveTargetDisplayId(displayId);
+            Context targetCtx = contextForDisplay(resolvedDisplay);
+            WindowManager wm = (WindowManager) targetCtx.getSystemService(Context.WINDOW_SERVICE);
+            if (wm == null) {
+                if (callback != null) callback.onDecision("deny");
+                return;
+            }
+            float d = densityFor(targetCtx);
+            DisplayMetrics dm = targetCtx.getResources().getDisplayMetrics();
+
+            final boolean[] decided = new boolean[] { false };
+            final java.util.function.Consumer<String> finish = decision -> {
+                if (decided[0]) return;
+                decided[0] = true;
+                dismissControlApprovalImmediate();
+                if (callback != null) callback.onDecision(decision);
+            };
+
+            LinearLayout card = new LinearLayout(targetCtx);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setPadding(dpScaled(d, 16), dpScaled(d, 14), dpScaled(d, 16), dpScaled(d, 14));
+            GradientDrawable cardBg = new GradientDrawable();
+            cardBg.setColor(Color.argb(248, 17, 17, 20));
+            cardBg.setStroke(dpScaled(d, 1), Color.parseColor("#3B3B48"));
+            cardBg.setCornerRadius(dpScaled(d, 16));
+            card.setBackground(cardBg);
+
+            // Header row
+            LinearLayout hdr = new LinearLayout(targetCtx);
+            hdr.setOrientation(LinearLayout.HORIZONTAL);
+            hdr.setGravity(Gravity.CENTER_VERTICAL);
+
+            TextView badge = new TextView(targetCtx);
+            badge.setText("● GUARD");
+            badge.setTextColor(Color.parseColor("#FBBF24"));
+            badge.setTextSize(10.5f);
+            badge.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            badge.setPadding(dpScaled(d, 8), dpScaled(d, 3), dpScaled(d, 8), dpScaled(d, 3));
+            GradientDrawable badgeBg = new GradientDrawable();
+            badgeBg.setColor(Color.parseColor("#241C0E"));
+            badgeBg.setStroke(dpScaled(d, 1), Color.parseColor("#785214"));
+            badgeBg.setCornerRadius(dpScaled(d, 99));
+            badge.setBackground(badgeBg);
+            hdr.addView(badge);
+
+            TextView actionPill = new TextView(targetCtx);
+            actionPill.setText(cleanLabel(actionLabel, "Control device"));
+            actionPill.setTextColor(Color.parseColor("#C4B5FD"));
+            actionPill.setTextSize(11f);
+            actionPill.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            LinearLayout.LayoutParams apLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            apLp.leftMargin = dpScaled(d, 8);
+            hdr.addView(actionPill, apLp);
+            card.addView(hdr);
+
+            TextView title = new TextView(targetCtx);
+            title.setText("Allow Pocket AGY to control your device?");
+            title.setTextColor(Color.parseColor("#ECECEF"));
+            title.setTextSize(14.5f);
+            title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            title.setPadding(0, dpScaled(d, 10), 0, dpScaled(d, 6));
+            card.addView(title);
+
+            TextView cmdTv = new TextView(targetCtx);
+            String preview = commandPreview != null ? commandPreview.trim() : "";
+            if (preview.length() > 160) preview = preview.substring(0, 157) + "…";
+            cmdTv.setText(preview.isEmpty() ? "adb device control action" : preview);
+            cmdTv.setTextColor(Color.parseColor("#A1A1AA"));
+            cmdTv.setTextSize(11.5f);
+            cmdTv.setTypeface(Typeface.MONOSPACE);
+            cmdTv.setMaxLines(3);
+            cmdTv.setPadding(dpScaled(d, 10), dpScaled(d, 8), dpScaled(d, 10), dpScaled(d, 8));
+            GradientDrawable cmdBg = new GradientDrawable();
+            cmdBg.setColor(Color.parseColor("#0B0B0D"));
+            cmdBg.setStroke(dpScaled(d, 1), Color.parseColor("#232328"));
+            cmdBg.setCornerRadius(dpScaled(d, 10));
+            cmdTv.setBackground(cmdBg);
+            card.addView(cmdTv);
+
+            LinearLayout btnRow = new LinearLayout(targetCtx);
+            btnRow.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams brLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            brLp.topMargin = dpScaled(d, 12);
+            btnRow.setLayoutParams(brLp);
+
+            TextView denyBtn = makeApprovalBtn(targetCtx, d, "Deny", "#2A1517", "#EF4444", "#FCA5A5");
+            denyBtn.setOnClickListener(v -> finish.accept("deny"));
+            LinearLayout.LayoutParams b1 = new LinearLayout.LayoutParams(0, dpScaled(d, 38), 0.9f);
+            b1.rightMargin = dpScaled(d, 6);
+            btnRow.addView(denyBtn, b1);
+
+            TextView onceBtn = makeApprovalBtn(targetCtx, d, "Allow Once", "#1E1E24", "#343440", "#ECECEF");
+            onceBtn.setOnClickListener(v -> finish.accept("allow_once"));
+            LinearLayout.LayoutParams b2 = new LinearLayout.LayoutParams(0, dpScaled(d, 38), 1.15f);
+            b2.rightMargin = dpScaled(d, 6);
+            btnRow.addView(onceBtn, b2);
+
+            TextView sessBtn = makeApprovalBtn(targetCtx, d, "Allow 5m", "#8B5CF6", "#A78BFA", "#FFFFFF");
+            sessBtn.setOnClickListener(v -> finish.accept("allow_session"));
+            LinearLayout.LayoutParams b3 = new LinearLayout.LayoutParams(0, dpScaled(d, 38), 1.05f);
+            btnRow.addView(sessBtn, b3);
+            card.addView(btnRow);
+
+            int cardWidth = Math.min(dpScaled(d, 380), Math.round(dm.widthPixels * 0.92f));
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                cardWidth,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                    | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            );
+            lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+            lp.y = dpScaled(d, 56);
+            lp.screenOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
+
+            try {
+                card.setAlpha(0f);
+                wm.addView(card, lp);
+                approvalWindowManager = wm;
+                approvalView = card;
+                card.animate().alpha(1f).setDuration(160L).start();
+                approvalTimeoutRunnable = () -> finish.accept("deny");
+                mainHandler.postDelayed(approvalTimeoutRunnable, 30_000L);
+            } catch (Exception ignored) {
+                finish.accept("deny");
+            }
+        });
+    }
+
+    private TextView makeApprovalBtn(Context c, float d, String label, String fillHex, String strokeHex, String fgHex) {
+        TextView tv = new TextView(c);
+        tv.setText(label);
+        tv.setTextColor(Color.parseColor(fgHex));
+        tv.setTextSize(12f);
+        tv.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        tv.setGravity(Gravity.CENTER);
+        tv.setSingleLine(true);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Color.parseColor(fillHex));
+        bg.setStroke(dpScaled(d, 1), Color.parseColor(strokeHex));
+        bg.setCornerRadius(dpScaled(d, 10));
+        tv.setBackground(bg);
+        return tv;
+    }
+
+    private void dismissControlApprovalImmediate() {
+        if (approvalTimeoutRunnable != null) {
+            mainHandler.removeCallbacks(approvalTimeoutRunnable);
+            approvalTimeoutRunnable = null;
+        }
+        if (approvalView != null && approvalWindowManager != null) {
+            try { approvalWindowManager.removeView(approvalView); } catch (Exception ignored) {}
+        }
+        approvalView = null;
+        approvalWindowManager = null;
+    }
+
     public void hide() {
         mainHandler.post(this::hideImmediate);
     }
@@ -351,6 +535,7 @@ public class ControlOverlayManager {
         mainHandler.removeCallbacks(transitionToThinkingRunnable);
         mainHandler.removeCallbacks(restorePillTouchRunnable);
         mainHandler.removeCallbacks(resumeSafetyRunnable);
+        dismissControlApprovalImmediate();
         suspendedForCapture = false;
         wasShowingBeforeSuspend = false;
         pillTouchPaused = false;
@@ -459,38 +644,41 @@ public class ControlOverlayManager {
         LinearLayout pill = new LinearLayout(pillCtx);
         pill.setOrientation(LinearLayout.HORIZONTAL);
         pill.setGravity(Gravity.CENTER_VERTICAL);
-        pill.setPadding(dpScaled(pillDensity, 12), dpScaled(pillDensity, 6), dpScaled(pillDensity, 8), dpScaled(pillDensity, 6));
+        pill.setPadding(dpScaled(pillDensity, 12), dpScaled(pillDensity, 6), dpScaled(pillDensity, 7), dpScaled(pillDensity, 6));
 
         pillBgDrawable = new GradientDrawable();
-        pillBgDrawable.setColor(Color.argb(238, 12, 14, 20));
+        pillBgDrawable.setColor(Color.argb(242, 17, 17, 20));
         pillBgDrawable.setStroke(dpScaled(pillDensity, 1), getStateColor());
-        pillBgDrawable.setCornerRadius(dpScaled(pillDensity, 20));
+        pillBgDrawable.setCornerRadius(dpScaled(pillDensity, 18));
         pill.setBackground(pillBgDrawable);
 
         pillDotView = new TextView(pillCtx);
         pillDotView.setText("● ");
         pillDotView.setTextColor(getStateColor());
-        pillDotView.setTextSize(12f);
+        pillDotView.setTextSize(11f);
         pill.addView(pillDotView);
 
         pillLabelView = new TextView(pillCtx);
         pillLabelView.setText("Pocket AGY · " + currentLabel);
-        pillLabelView.setTextColor(Color.parseColor("#F8FAFC"));
-        pillLabelView.setTextSize(12f);
-        pillLabelView.setTypeface(null, Typeface.BOLD);
+        pillLabelView.setTextColor(Color.parseColor("#ECECEF"));
+        pillLabelView.setTextSize(11.5f);
+        pillLabelView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        pillLabelView.setSingleLine(true);
+        pillLabelView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        pillLabelView.setMaxWidth(dpScaled(pillDensity, 210));
         pillLabelView.setPadding(0, 0, dpScaled(pillDensity, 10), 0);
         pill.addView(pillLabelView);
 
         TextView stopBtn = new TextView(pillCtx);
-        stopBtn.setText("Stop");
+        stopBtn.setText("■ Stop");
         stopBtn.setTextColor(Color.parseColor("#FCA5A5"));
         stopBtn.setTextSize(11f);
-        stopBtn.setTypeface(null, Typeface.BOLD);
-        stopBtn.setPadding(dpScaled(pillDensity, 10), dpScaled(pillDensity, 4), dpScaled(pillDensity, 10), dpScaled(pillDensity, 4));
+        stopBtn.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        stopBtn.setPadding(dpScaled(pillDensity, 9), dpScaled(pillDensity, 4), dpScaled(pillDensity, 9), dpScaled(pillDensity, 4));
         GradientDrawable stopBg = new GradientDrawable();
-        stopBg.setColor(Color.parseColor("#451A1A"));
+        stopBg.setColor(Color.parseColor("#2A1517"));
         stopBg.setStroke(dpScaled(pillDensity, 1), Color.parseColor("#EF4444"));
-        stopBg.setCornerRadius(dpScaled(pillDensity, 14));
+        stopBg.setCornerRadius(dpScaled(pillDensity, 10));
         stopBtn.setBackground(stopBg);
         pill.addView(stopBtn);
 
@@ -564,7 +752,9 @@ public class ControlOverlayManager {
         stopBtn.setOnTouchListener(dragOrTapListener);
 
         try {
+            pill.setAlpha(0f);
             pillWindowManager.addView(pill, lp);
+            pill.animate().alpha(1f).setDuration(180L).start();
             pillView = pill;
             pillLp = lp;
             pillDisplayId = displayId;

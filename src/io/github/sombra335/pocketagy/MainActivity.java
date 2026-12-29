@@ -185,11 +185,14 @@ public class MainActivity extends Activity {
     private EditText settingsConnPort;
     private TextView settingsAdbOutput;
 
-    // Overlay & Auto-Accept Settings widgets
+    // Overlay, Phone Control Guard & Auto-Accept Settings widgets
+    private TextView settingsControlGuardBadge;
+    private Button ctrlModeFullBtn, ctrlModeAskBtn, ctrlModeOffBtn;
+    private Button settingsRevokeSessionBtn;
     private TextView settingsOverlayBadge;
     private Button settingsGrantOverlayBtn;
     private Button modeAutoBtn, modeAlwaysBtn, modeOffBtn;
-    private Button colorBlueBtn, colorGreenBtn, colorAmberBtn, colorPurpleBtn;
+    private Button colorPurpleBtn, colorCyanBtn, colorGreenBtn, colorAmberBtn, colorBlueBtn;
     private Button thickThinBtn, thickMedBtn, thickThickBtn;
     private Button spinAutoBtn, spinCwBtn, spinCcwBtn;
     private Switch settingsOverlayPillSwitch;
@@ -198,7 +201,7 @@ public class MainActivity extends Activity {
     private Button settingsGrantStorageBtn;
     private boolean lastStorageGranted = false;
     private Button tabAgentBtn, tabOverlayBtn, tabAppsBtn, tabAdbBtn;
-    private LinearLayout cardAgent, cardAdb, cardOverlay, cardApps, cardShared, cardPerms, cardMore;
+    private LinearLayout cardAgent, cardControlGuard, cardAdb, cardOverlay, cardApps, cardShared, cardPerms, cardMore;
     private LinearLayout manualPairingContainer;
     private int activeSettingsTab = 0;
     private Switch settingsRestrictAppsSwitch;
@@ -1529,9 +1532,52 @@ public class MainActivity extends Activity {
 
         content.addView(cardAdb);
 
-        // Card 3: Screen Control Frame (Overlay)
+        // Card 3A: Phone Control Guard (MCP-style Ask Before Control vs Full Access)
+        cardControlGuard = makeCard();
+        cardControlGuard.addView(makeCardTitle("Phone Control Permissions (MCP Guard)"));
+
+        settingsControlGuardBadge = new TextView(this);
+        settingsControlGuardBadge.setTextSize(12.5f);
+        settingsControlGuardBadge.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        settingsControlGuardBadge.setPadding(0, dp(2), 0, dp(6));
+        cardControlGuard.addView(settingsControlGuardBadge);
+
+        cardControlGuard.addView(makeCardDesc(
+            "Choose whether Pocket AGY asks for your confirmation before controlling your phone/DeX (tap, swipe, type, launch apps, screenshots) or has autonomous full access — just like desktop MCP."
+        ));
+
+        cardControlGuard.addView(makeFieldLabel("Control Access Mode"));
+        LinearLayout ctrlModeRow = makeChipRow();
+        ctrlModeAskBtn = makeChipBtn("🔒 Ask First", v -> setPhoneControlMode("ask"));
+        ctrlModeFullBtn = makeChipBtn("⚡ Full Access", v -> setPhoneControlMode("full"));
+        ctrlModeOffBtn = makeChipBtn("✕ Blocked", v -> setPhoneControlMode("off"));
+        ctrlModeRow.addView(ctrlModeAskBtn, chipLp(true));
+        ctrlModeRow.addView(ctrlModeFullBtn, chipLp(true));
+        ctrlModeRow.addView(ctrlModeOffBtn, chipLp(false));
+        cardControlGuard.addView(ctrlModeRow);
+
+        LinearLayout guardActionRow = makeChipRow();
+        Button testPromptBtn = makeChipBtn("Preview Prompt", v -> {
+            if (!Settings.canDrawOverlays(this)) {
+                Toast.makeText(this, "Grant overlay permission below to preview the floating guard card.", Toast.LENGTH_LONG).show();
+                openOverlayPermissionSettings();
+                return;
+            }
+            sendOverlayAction(DaemonService.ACTION_TEST_CONTROL_PROMPT);
+        });
+        settingsRevokeSessionBtn = makeChipBtn("🔒 Lock 5m Session", v -> {
+            sendOverlayAction(DaemonService.ACTION_REVOKE_CONTROL_SESSION);
+            Toast.makeText(this, "5-minute approval session locked", Toast.LENGTH_SHORT).show();
+            handler.postDelayed(this::refreshOverlayAndCliUi, 150);
+        });
+        guardActionRow.addView(testPromptBtn, chipLp(true));
+        guardActionRow.addView(settingsRevokeSessionBtn, chipLp(false));
+        cardControlGuard.addView(guardActionRow);
+        content.addView(cardControlGuard);
+
+        // Card 3B: Screen Control Frame (Overlay)
         cardOverlay = makeCard();
-        cardOverlay.addView(makeCardTitle("Screen Control Frame (Overlay)"));
+        cardOverlay.addView(makeCardTitle("Screen Control Border & Pill"));
 
         settingsOverlayBadge = new TextView(this);
         settingsOverlayBadge.setTextSize(12f);
@@ -1548,7 +1594,7 @@ public class MainActivity extends Activity {
 
         cardOverlay.addView(makeFieldLabel("Frame Mode"));
         LinearLayout modeRow = makeChipRow();
-        modeAutoBtn = makeChipBtn("Auto on Control", v -> setOverlayMode("auto"));
+        modeAutoBtn = makeChipBtn("Auto", v -> setOverlayMode("auto"));
         modeAlwaysBtn = makeChipBtn("Always On", v -> setOverlayMode("always"));
         modeOffBtn = makeChipBtn("Off", v -> setOverlayMode("off"));
         modeRow.addView(modeAutoBtn, chipLp(true));
@@ -1558,14 +1604,16 @@ public class MainActivity extends Activity {
 
         cardOverlay.addView(makeFieldLabel("Border Color"));
         LinearLayout colorRow = makeChipRow();
-        colorBlueBtn = makeChipBtn("Blue", v -> setOverlayColor("#8AB4F8"));
-        colorGreenBtn = makeChipBtn("Emerald", v -> setOverlayColor("#34D399"));
-        colorAmberBtn = makeChipBtn("Amber", v -> setOverlayColor("#FBBF24"));
-        colorPurpleBtn = makeChipBtn("Violet", v -> setOverlayColor("#8B5CF6"));
-        colorRow.addView(colorBlueBtn, chipLp(true));
+        colorPurpleBtn = makeChipBtn("● Violet", v -> setOverlayColor("#8B5CF6"));
+        colorCyanBtn = makeChipBtn("● Cyan", v -> setOverlayColor("#22D3EE"));
+        colorGreenBtn = makeChipBtn("● Emerald", v -> setOverlayColor("#34D399"));
+        colorAmberBtn = makeChipBtn("● Amber", v -> setOverlayColor("#FBBF24"));
+        colorBlueBtn = makeChipBtn("● Blue", v -> setOverlayColor("#8AB4F8"));
+        colorRow.addView(colorPurpleBtn, chipLp(true));
+        colorRow.addView(colorCyanBtn, chipLp(true));
         colorRow.addView(colorGreenBtn, chipLp(true));
         colorRow.addView(colorAmberBtn, chipLp(true));
-        colorRow.addView(colorPurpleBtn, chipLp(false));
+        colorRow.addView(colorBlueBtn, chipLp(false));
         cardOverlay.addView(colorRow);
 
         cardOverlay.addView(makeFieldLabel("Border Thickness"));
@@ -1875,6 +1923,7 @@ public class MainActivity extends Activity {
         if (cardAgent != null) cardAgent.setVisibility(tabIndex == 0 ? View.VISIBLE : View.GONE);
         if (cardPerms != null) cardPerms.setVisibility(tabIndex == 0 ? View.VISIBLE : View.GONE);
         if (cardMore != null) cardMore.setVisibility(tabIndex == 0 ? View.VISIBLE : View.GONE);
+        if (cardControlGuard != null) cardControlGuard.setVisibility(tabIndex == 1 ? View.VISIBLE : View.GONE);
         if (cardOverlay != null) cardOverlay.setVisibility(tabIndex == 1 ? View.VISIBLE : View.GONE);
         if (cardApps != null) {
             cardApps.setVisibility(tabIndex == 2 ? View.VISIBLE : View.GONE);
@@ -2028,6 +2077,23 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void setPhoneControlMode(String mode) {
+        prefs.edit().putString(DaemonService.KEY_PHONE_CONTROL_MODE, mode).apply();
+        if (!"ask".equals(mode)) {
+            sendOverlayAction(DaemonService.ACTION_REVOKE_CONTROL_SESSION);
+        }
+        EngineManager.syncPhoneControlMode(this);
+        new Thread(() -> {
+            try {
+                EngineManager.writePhoneMemory(this, getDeviceName(), prefs.getString(KEY_ADB_PORT, "5555"));
+            } catch (Exception ignored) {}
+        }).start();
+        refreshOverlayAndCliUi();
+        if ("ask".equals(mode) && !Settings.canDrawOverlays(this)) {
+            Toast.makeText(this, "Grant Overlay Permission below so approval cards can appear on top of any app.", Toast.LENGTH_LONG).show();
+        }
+    }
+
     private void setOverlayMode(String mode) {
         prefs.edit().putString(DaemonService.KEY_OVERLAY_MODE, mode).apply();
         refreshOverlayAndCliUi();
@@ -2116,16 +2182,45 @@ public class MainActivity extends Activity {
             settingsGrantOverlayBtn.setText(canOverlay ? "Manage Overlay Permission" : "Grant Overlay Permission");
         }
 
+        String ctrlMode = prefs.getString(DaemonService.KEY_PHONE_CONTROL_MODE, "full");
+        styleChip(ctrlModeAskBtn, "ask".equals(ctrlMode));
+        styleChip(ctrlModeFullBtn, "full".equals(ctrlMode));
+        styleChip(ctrlModeOffBtn, "off".equals(ctrlMode));
+        if (settingsControlGuardBadge != null) {
+            if ("ask".equals(ctrlMode)) {
+                if (DaemonService.isControlSessionActive()) {
+                    long rem = DaemonService.getControlSessionRemainingSec();
+                    settingsControlGuardBadge.setText("Policy: ● Ask First (5m session active · " + rem + "s left)");
+                    settingsControlGuardBadge.setTextColor(Color.parseColor("#34D399"));
+                } else {
+                    settingsControlGuardBadge.setText("Policy: ● Ask Before Control (MCP confirmation active)");
+                    settingsControlGuardBadge.setTextColor(Color.parseColor("#FBBF24"));
+                }
+            } else if ("off".equals(ctrlMode)) {
+                settingsControlGuardBadge.setText("Policy: ● Blocked (self-ADB phone control disabled)");
+                settingsControlGuardBadge.setTextColor(Color.parseColor("#F87171"));
+            } else {
+                settingsControlGuardBadge.setText("Policy: ● Full Access (autonomous phone & DeX control)");
+                settingsControlGuardBadge.setTextColor(Color.parseColor("#34D399"));
+            }
+        }
+        if (settingsRevokeSessionBtn != null) {
+            boolean active = DaemonService.isControlSessionActive();
+            settingsRevokeSessionBtn.setEnabled(active);
+            settingsRevokeSessionBtn.setAlpha(active ? 1.0f : 0.45f);
+        }
+
         String mode = prefs.getString(DaemonService.KEY_OVERLAY_MODE, "auto");
         styleChip(modeAutoBtn, "auto".equals(mode));
         styleChip(modeAlwaysBtn, "always".equals(mode));
         styleChip(modeOffBtn, "off".equals(mode));
 
         String colorHex = prefs.getString(DaemonService.KEY_OVERLAY_COLOR, "#8B5CF6");
-        styleChip(colorBlueBtn, "#3B82F6".equalsIgnoreCase(colorHex) || "#8AB4F8".equalsIgnoreCase(colorHex));
+        styleChip(colorPurpleBtn, "#8B5CF6".equalsIgnoreCase(colorHex) || "#A78BFA".equalsIgnoreCase(colorHex));
+        styleChip(colorCyanBtn, "#22D3EE".equalsIgnoreCase(colorHex) || "#06B6D4".equalsIgnoreCase(colorHex));
         styleChip(colorGreenBtn, "#34D399".equalsIgnoreCase(colorHex));
         styleChip(colorAmberBtn, "#FBBF24".equalsIgnoreCase(colorHex));
-        styleChip(colorPurpleBtn, "#8B5CF6".equalsIgnoreCase(colorHex) || "#A78BFA".equalsIgnoreCase(colorHex));
+        styleChip(colorBlueBtn, "#3B82F6".equalsIgnoreCase(colorHex) || "#8AB4F8".equalsIgnoreCase(colorHex));
 
         int thick = prefs.getInt(DaemonService.KEY_OVERLAY_THICKNESS, 5);
         styleChip(thickThinBtn, thick <= 3);

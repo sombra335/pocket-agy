@@ -37,6 +37,8 @@ public class DaemonService extends Service {
     public static final String ACTION_TEST_CAPTURE = "io.github.sombra335.pocketagy.TEST_CAPTURE";
     public static final String ACTION_DEMO_SHOWCASE = "io.github.sombra335.pocketagy.DEMO_SHOWCASE";
     public static final String ACTION_REFRESH_OVERLAY = "io.github.sombra335.pocketagy.REFRESH_OVERLAY";
+    public static final String ACTION_REVOKE_CONTROL_SESSION = "io.github.sombra335.pocketagy.REVOKE_CONTROL_SESSION";
+    public static final String ACTION_TEST_CONTROL_PROMPT = "io.github.sombra335.pocketagy.TEST_CONTROL_PROMPT";
     public static final String EXTRA_DEVICE_NAME = "device_name";
     public static final String EXTRA_ADB_PORT = "adb_port";
     public static final String EXTRA_RUNNING = "running";
@@ -45,6 +47,7 @@ public class DaemonService extends Service {
     public static final String PREFS_NAME = "pocket_agy_prefs";
     public static final String KEY_WORKSPACE_MODE = "workspace_mode"; // "hub" | "cloud"
     public static final String KEY_ENABLE_REMOTE_PC = "enable_remote_pc";
+    public static final String KEY_PHONE_CONTROL_MODE = "phone_control_mode"; // "full" | "ask" | "off"
     public static final String KEY_OVERLAY_MODE = "overlay_mode";
     public static final String KEY_OVERLAY_COLOR = "overlay_color";
     public static final String KEY_OVERLAY_THICKNESS = "overlay_thickness";
@@ -64,6 +67,20 @@ public class DaemonService extends Service {
 
     private static volatile boolean running = false;
     private static volatile String currentHubUrl = null;
+    private static volatile long controlSessionAllowUntilMs = 0L;
+
+    public static boolean isControlSessionActive() {
+        return System.currentTimeMillis() < controlSessionAllowUntilMs;
+    }
+
+    public static long getControlSessionRemainingSec() {
+        long rem = controlSessionAllowUntilMs - System.currentTimeMillis();
+        return rem > 0 ? (rem + 999L) / 1000L : 0L;
+    }
+
+    public static void revokeControlSession() {
+        controlSessionAllowUntilMs = 0L;
+    }
 
     private volatile boolean stopRequested = false;
     private Process hubProcess;
@@ -158,6 +175,24 @@ public class DaemonService extends Service {
             }
             return START_STICKY;
         }
+        if (ACTION_REVOKE_CONTROL_SESSION.equals(action)) {
+            revokeControlSession();
+            return START_STICKY;
+        }
+        if (ACTION_TEST_CONTROL_PROMPT.equals(action)) {
+            overlayManager.showControlApprovalPrompt(
+                "Preview · Tap screen",
+                "adb shell input tap 540 1200",
+                android.view.Display.DEFAULT_DISPLAY,
+                decision -> {
+                    if ("allow_session".equals(decision)) {
+                        controlSessionAllowUntilMs = System.currentTimeMillis() + 5L * 60L * 1000L;
+                    }
+                }
+            );
+            if (!running) stopSelfAfterDelay(32_000L);
+            return START_NOT_STICKY;
+        }
 
         String deviceName = intent != null && intent.hasExtra(EXTRA_DEVICE_NAME)
             ? intent.getStringExtra(EXTRA_DEVICE_NAME)
@@ -213,18 +248,11 @@ public class DaemonService extends Service {
         if (overlayServerThread != null) return;
         overlayServerThread = new Thread(() -> {
             try {
-                overlayServer = new ServerSocket(OVERLAY_PORT, 16, InetAddress.getByName("127.0.0.1"));
+                overlayServer = new ServerSocket(OVERLAY_PORT, 32, InetAddress.getByName("127.0.0.1"));
                 while (!Thread.currentThread().isInterrupted() && overlayServer != null && !overlayServer.isClosed()) {
-                    try (Socket client = overlayServer.accept()) {
-                        client.setSoTimeout(1500);
-                        BufferedReader br = new BufferedReader(new InputStreamReader(client.getInputStream()));
-                        String reqLine = br.readLine();
-                        if (reqLine != null) {
-                            handleOverlayRequest(reqLine);
-                        }
-                        OutputStream out = client.getOutputStream();
-                        out.write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok".getBytes(StandardCharsets.UTF_8));
-                        out.flush();
+                    try {
+                        final Socket client = overlayServer.accept();
+                        new Thread(() -> handleHttpClient(client)).start();
                     } catch (Exception ignored) {}
                 }
             } catch (Exception ignored) {}
@@ -232,14 +260,32 @@ public class DaemonService extends Service {
         overlayServerThread.start();
     }
 
-    private void handleOverlayRequest(String reqLine) {
+    private void handleHttpClient(Socket client) {
+        try (Socket c = client) {
+            c.setSoTimeout(3000);
+            BufferedReader br = new BufferedReader(new InputStreamReader(c.getInputStream()));
+            String reqLine = br.readLine();
+            String body = "ok";
+            if (reqLine != null) {
+                body = handleOverlayRequest(reqLine);
+            }
+            byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+            OutputStream out = c.getOutputStream();
+            String header = "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: " + bytes.length + "\r\nConnection: close\r\n\r\n";
+            out.write(header.getBytes(StandardCharsets.UTF_8));
+            out.write(bytes);
+            out.flush();
+        } catch (Exception ignored) {}
+    }
+
+    private String handleOverlayRequest(String reqLine) {
         String path = reqLine;
         int sp1 = reqLine.indexOf(' ');
         if (sp1 > 0) {
             int sp2 = reqLine.indexOf(' ', sp1 + 1);
             path = sp2 > sp1 ? reqLine.substring(sp1 + 1, sp2) : reqLine.substring(sp1 + 1);
         }
-        // Handle native xdg-open / browser launch requests (e.g. "Continue with Google" in agy --hub)
+        // Handle native xdg-open / browser launch requests
         if (path.startsWith("/open")) {
             String targetUrl = parseStringQueryParam(path, "url", "");
             if (targetUrl.startsWith("https://") || targetUrl.startsWith("http://")) {
@@ -249,29 +295,63 @@ public class DaemonService extends Service {
                     startActivity(i);
                 } catch (Exception ignored) {}
             }
-            return;
+            return "ok";
         }
-        if (overlayManager == null) return;
+        // MCP-style Phone Control authorization endpoint
+        if (path.startsWith("/control/authorize")) {
+            String ctrlMode = getPrefs().getString(KEY_PHONE_CONTROL_MODE, "full");
+            if ("off".equals(ctrlMode)) return "DENY";
+            if ("full".equals(ctrlMode)) return "ALLOW";
+            if (isControlSessionActive()) return "ALLOW";
+            if (overlayManager == null) return "DENY";
+
+            String actionLabel = parseStringQueryParam(path, "action", "Control device");
+            String cmdPreview = parseStringQueryParam(path, "cmd", "adb command");
+            int displayId = parseIntQueryParam(path, "display",
+                parseIntQueryParam(path, "displayId", android.view.Display.DEFAULT_DISPLAY));
+            if (displayId < 0 || displayId > 1000) {
+                displayId = overlayManager.getTargetDisplayId();
+            }
+
+            final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+            final String[] result = new String[] { "DENY" };
+            overlayManager.showControlApprovalPrompt(actionLabel, cmdPreview, displayId, decision -> {
+                if ("allow_once".equals(decision)) {
+                    result[0] = "ALLOW";
+                } else if ("allow_session".equals(decision)) {
+                    controlSessionAllowUntilMs = System.currentTimeMillis() + 5L * 60L * 1000L;
+                    result[0] = "ALLOW";
+                } else {
+                    result[0] = "DENY";
+                }
+                latch.countDown();
+            });
+            try {
+                latch.await(32, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (InterruptedException ignored) {}
+            return result[0];
+        }
+        if (overlayManager == null) return "ok";
         String mode = getPrefs().getString(KEY_OVERLAY_MODE, "auto");
         if ("off".equals(mode)) {
             overlayManager.hide();
-            return;
+            return "ok";
         }
         if (path.startsWith("/overlay/off")) {
             if ("auto".equals(mode)) {
                 overlayManager.hide();
             }
-            return;
+            return "ok";
         }
         if (path.startsWith("/overlay/suspend")) {
             int ms = parseIntQueryParam(path, "ms", 4000);
             overlayManager.suspendForCapture(ms);
-            return;
+            return "ok";
         }
         if (path.startsWith("/overlay/touchpause")) {
             int ms = parseIntQueryParam(path, "ms", 700);
             overlayManager.pausePillTouch(ms);
-            return;
+            return "ok";
         }
 
         int displayId = parseIntQueryParam(path, "display",
@@ -283,7 +363,7 @@ public class DaemonService extends Service {
         if (path.startsWith("/overlay/demo")) {
             applyOverlayStyleFromPrefs();
             overlayManager.showDemoShowcase(displayId);
-            return;
+            return "ok";
         }
         if (path.startsWith("/overlay/capture") || path.startsWith("/overlay/blink")) {
             if (getPrefs().getBoolean(KEY_OVERLAY_CAPTURE_FLASH, true)) {
@@ -291,14 +371,14 @@ public class DaemonService extends Service {
                 applyOverlayStyleFromPrefs();
                 overlayManager.showCaptureFlash(label, displayId);
             }
-            return;
+            return "ok";
         }
         if (path.startsWith("/overlay/thinking") || path.startsWith("/overlay/idle")) {
             String label = parseStringQueryParam(path, "label", "Thinking…");
             applyOverlayStyleFromPrefs();
             long duration = "always".equals(mode) ? 0L : 8000L;
             overlayManager.showState(ControlOverlayManager.OverlayState.THINKING, label, displayId, duration);
-            return;
+            return "ok";
         }
         if (path.startsWith("/overlay/on")) {
             String label = parseStringQueryParam(path, "label", "Controlling screen");
@@ -310,6 +390,7 @@ public class DaemonService extends Service {
             long duration = "always".equals(mode) ? 0L : 8000L;
             overlayManager.showState(state, label, displayId, duration);
         }
+        return "ok";
     }
 
     private String parseStringQueryParam(String path, String key, String fallback) {
@@ -564,7 +645,7 @@ public class DaemonService extends Service {
             ? new Notification.Builder(this, CHANNEL_ID)
             : new Notification.Builder(this);
 
-        return b.setContentTitle("Pocket AGY v2.2 Native")
+        return b.setContentTitle("Pocket AGY v2.3 Native")
             .setContentText(text)
             .setSmallIcon(android.R.drawable.stat_notify_sync)
             .setContentIntent(pi)

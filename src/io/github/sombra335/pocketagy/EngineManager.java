@@ -199,7 +199,10 @@ public class EngineManager {
             env.put("SSL_CERT_FILE", caCert.getAbsolutePath());
             env.put("CURL_CA_BUNDLE", caCert.getAbsolutePath());
         }
-        String nativePath = binDir.getAbsolutePath() + ":/system/bin:/system/xbin:/vendor/bin:/apex/com.android.runtime/bin";
+        File devBinDir = new File(homeDir, ".pocket-dev/bin");
+        String nativePath = binDir.getAbsolutePath()
+            + ":" + devBinDir.getAbsolutePath()
+            + ":/system/bin:/system/xbin:/vendor/bin:/apex/com.android.runtime/bin";
         env.put("PATH", nativePath);
         env.put("SHELL", new File(binDir, "bash").getAbsolutePath());
         env.put("BROWSER", new File(binDir, "xdg-open").getAbsolutePath());
@@ -348,6 +351,40 @@ public class EngineManager {
             "ping_overlay() {\n" +
             "  if [ -x \"$CURL_BIN\" ]; then \"$CURL_BIN\" -fsS --max-time \"$1\" \"$2\" >/dev/null 2>&1 || true; fi\n" +
             "}\n" +
+            "CTRL_CONF=\"" + homePath + "/.pocket-agy/control_mode.conf\"\n" +
+            "CTRL_MODE=\"full\"\n" +
+            "if [ -f \"$CTRL_CONF\" ]; then\n" +
+            "  CTRL_MODE=$(sed -n 's/^MODE=//p' \"$CTRL_CONF\" | head -n1)\n" +
+            "  [ -z \"$CTRL_MODE\" ] && CTRL_MODE=\"full\"\n" +
+            "fi\n" +
+            "IS_CTRL_ACTION=0\n" +
+            "REQ_LABEL=\"Control device\"\n" +
+            "case \"$PADDED\" in\n" +
+            "  *\"screencap\"*) IS_CTRL_ACTION=1; REQ_LABEL=\"Capture screen\" ;;\n" +
+            "  *\"uiautomator\"*) IS_CTRL_ACTION=1; REQ_LABEL=\"Read UI hierarchy\" ;;\n" +
+            "  *\" input tap \"*|*\" tap \"*) IS_CTRL_ACTION=1; REQ_LABEL=\"Tap screen\" ;;\n" +
+            "  *\" input swipe \"*|*\" swipe \"*) IS_CTRL_ACTION=1; REQ_LABEL=\"Swipe screen\" ;;\n" +
+            "  *\" input text \"*|*\" input keyevent \"*) IS_CTRL_ACTION=1; REQ_LABEL=\"Type / Press key\" ;;\n" +
+            "  *\" am start\"*|*\" monkey \"*) IS_CTRL_ACTION=1; REQ_LABEL=\"Launch app\" ;;\n" +
+            "  *\" install \"*) IS_CTRL_ACTION=1; REQ_LABEL=\"Install APK\" ;;\n" +
+            "  *\" uninstall \"*) IS_CTRL_ACTION=1; REQ_LABEL=\"Uninstall app\" ;;\n" +
+            "  *\" shell \"*|*\" push \"*|*\" pull \"*|*\" input \"*|*\" am \"*|*\" pm \"*) IS_CTRL_ACTION=1; REQ_LABEL=\"Run ADB command\" ;;\n" +
+            "esac\n" +
+            "if [ \"$IS_CTRL_ACTION\" = \"1\" ]; then\n" +
+            "  if [ \"$CTRL_MODE\" = \"off\" ]; then\n" +
+            "    echo \"Blocked by Pocket AGY Phone Control Guard (Mode: Blocked — change in Settings -> Control).\" >&2\n" +
+            "    exit 1\n" +
+            "  elif [ \"$CTRL_MODE\" = \"ask\" ]; then\n" +
+            "    DECISION=\"DENY\"\n" +
+            "    if [ -x \"$CURL_BIN\" ]; then\n" +
+            "      DECISION=$(\"$CURL_BIN\" -fsS --max-time 35 -G --data-urlencode \"action=$REQ_LABEL\" --data-urlencode \"cmd=adb $*\" --data-urlencode \"display=$DISPLAY_ID\" \"http://127.0.0.1:18765/control/authorize\" 2>/dev/null || echo DENY)\n" +
+            "    fi\n" +
+            "    if [ \"$DECISION\" != \"ALLOW\" ]; then\n" +
+            "      echo \"Denied by user via Pocket AGY Phone Control Guard.\" >&2\n" +
+            "      exit 1\n" +
+            "    fi\n" +
+            "  fi\n" +
+            "fi\n" +
             "case \"$PADDED\" in\n" +
             "  *\"screencap\"*)\n" +
             "    ping_overlay 0.35 \"http://127.0.0.1:18765/overlay/suspend?ms=4000\"\n" +
@@ -632,9 +669,10 @@ public class EngineManager {
 
         StringBuilder block = new StringBuilder();
         block.append(startMarker).append("\n");
-        block.append("# Pocket AGY v2.2 — On-Device Android & DeX Host Identity\n\n");
+        block.append("# Pocket AGY v2.3 — On-Device Android & DeX Host Identity\n\n");
         block.append("## Who You Are & Your Environment\n");
-        block.append("- You are running inside **Pocket AGY v2.2** directly on this Android device using Google's official bare-metal Android ARM64 `agy` binary (zero Ubuntu, zero `proot` overhead).\n");
+        block.append("- You are running inside **Pocket AGY v2.3** directly on this Android device using the bare-metal Android ARM64 `agy` binary (zero Ubuntu, zero `proot` overhead).\n");
+        block.append("- **Headless Dev Tools:** Never touch the user's screen or open Termux to run git/gh/build commands when tools are available in `$HOME/.pocket-dev/bin` (automatically on `$PATH`).\n");
         block.append("- **Device Name:** `").append(safeName).append("` · **Hardware:** ").append(mfg).append(" `").append(model).append("` (`").append(abi).append("`) · **OS:** Android ").append(release).append(" (API ").append(sdk).append(")\n");
         block.append("- **Workspace Paths:** `$HOME` (persistent agent home), `$TMPDIR` (temp files — never write `/tmp`), and `/sdcard/PocketAGY` (symlinked at `$HOME/shared`, user-visible shared folder).\n");
         block.append("- **Host Capabilities:** Local Desktop Hub (`127.0.0.1:4400`), optional PC Remote Access, Built-in Command Runner, Multi-Agent Swarms (`/teamwork`), `xdg-open <url>` to launch the Android browser, and a DPI-calibrated per-display Screen Control Frame.\n\n");
@@ -652,6 +690,14 @@ public class EngineManager {
         block.append("- **6 Built-in Skills (`$HOME/.gemini/config/skills/`):** `android-phone-control`, `android-media-and-system`, `android-apps-and-files`, `android-dex-workspace`, `android-command-runner`, and `android-agent-swarms`. Load them whenever relevant!\n");
 
         android.content.SharedPreferences p = ctx.getSharedPreferences(DaemonService.PREFS_NAME, Context.MODE_PRIVATE);
+        String ctrlMode = p.getString(DaemonService.KEY_PHONE_CONTROL_MODE, "full");
+        if ("ask".equals(ctrlMode)) {
+            block.append("- **Phone Control Guard:** `Ask Before Control` is ACTIVE — every ADB phone/DeX control command will show an on-screen approval prompt to the user.\n");
+        } else if ("off".equals(ctrlMode)) {
+            block.append("- **Phone Control Guard:** `Blocked` — self-ADB phone control is disabled by the user in Settings -> Control.\n");
+        } else {
+            block.append("- **Phone Control Guard:** `Full Access` (autonomous phone/DeX control enabled).\n");
+        }
         if (p.getBoolean("restrict_apps", false)) {
             block.append("- **App Access Control is ACTIVE:** Only interact with packages listed in `$HOME/.pocket-agy/app_access.conf`.\n");
         }
@@ -661,6 +707,17 @@ public class EngineManager {
         String merged = mergeManagedGeminiMd(geminiMd, startMarker, endMarker, block.toString());
         writeText(geminiMd, merged);
         syncAllowedApps(ctx);
+        syncPhoneControlMode(ctx);
+    }
+
+    public static void syncPhoneControlMode(Context ctx) {
+        try {
+            android.content.SharedPreferences p = ctx.getSharedPreferences(DaemonService.PREFS_NAME, Context.MODE_PRIVATE);
+            String mode = p.getString(DaemonService.KEY_PHONE_CONTROL_MODE, "full");
+            if (!"ask".equals(mode) && !"off".equals(mode)) mode = "full";
+            File conf = new File(getHomeDir(ctx), ".pocket-agy/control_mode.conf");
+            writeText(conf, "MODE=" + mode + "\n");
+        } catch (Exception ignored) {}
     }
 
     /**

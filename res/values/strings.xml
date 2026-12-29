@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Pocket AGY</string>
-    <string name="welcome_badge">POCKET AGY v2.2 · PHONE &amp; SAMSUNG DEX</string>
+    <string name="welcome_badge">POCKET AGY v2.3 · PHONE &amp; SAMSUNG DEX</string>
     <string name="welcome_title">Welcome to Pocket AGY</string>
     <string name="welcome_subtitle">Desktop-grade local ARM64 Hub &amp; Zero-PC control for %1$s</string>
     <string name="btn_quickstart_tour">🧭 60s Quickstart Tour</string>
@@ -30,7 +30,7 @@
     <string name="settings_title">Settings</string>
     <string name="btn_back">← Back</string>
     <string name="tab_agent">Agent</string>
-    <string name="tab_overlay">Overlay</string>
+    <string name="tab_overlay">Control</string>
     <string name="tab_apps">Apps</string>
     <string name="tab_adb">ADB &amp; Files</string>
     <string name="card_device_title">Device, Workspace &amp; Agent</string>

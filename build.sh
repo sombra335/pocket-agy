@@ -5,10 +5,15 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 BUILD="$ROOT/build"
 DIST="$ROOT/dist"
 
-# Locate android.jar (ANDROID_HOME, ANDROID_SDK_ROOT, Termux/local fallbacks)
+# Prefer Pocket AGY's headless dev toolchain when present
+if [ -d "$HOME/.pocket-dev/bin" ]; then
+    export PATH="$HOME/.pocket-dev/bin:$PATH"
+fi
+
+# Locate android.jar (ANDROID_HOME, ANDROID_SDK_ROOT, Pocket AGY dev SDK, Termux/local fallbacks)
 ANDROID_JAR="${ANDROID_JAR:-}"
 if [ -z "$ANDROID_JAR" ]; then
-    for base in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}" "$HOME/Android/Sdk" "$HOME/android-sdk"; do
+    for base in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}" "$HOME/.pocket-dev/sdk" "$HOME/Android/Sdk" "$HOME/android-sdk"; do
         if [ -n "$base" ] && [ -d "$base/platforms" ]; then
             cand="$(find "$base/platforms" -maxdepth 2 -name android.jar 2>/dev/null | sort -V | tail -n 1 || true)"
             if [ -n "$cand" ] && [ -f "$cand" ]; then
@@ -94,7 +99,14 @@ if command -v zipalign >/dev/null 2>&1; then
 fi
 
 echo "[6/6] Signing & verifying APK..."
-KEYSTORE="${POCKET_AGY_KEYSTORE:-$HOME/.android/pocket-agy-release.keystore}"
+KEYSTORE="${POCKET_AGY_KEYSTORE:-}"
+if [ -z "$KEYSTORE" ]; then
+    if [ -f "/sdcard/PocketAGY/.keystore/pocket-agy-release.keystore" ]; then
+        KEYSTORE="/sdcard/PocketAGY/.keystore/pocket-agy-release.keystore"
+    else
+        KEYSTORE="$HOME/.android/pocket-agy-release.keystore"
+    fi
+fi
 mkdir -p "$(dirname "$KEYSTORE")"
 if [ ! -f "$KEYSTORE" ]; then
     keytool -genkeypair -v \
