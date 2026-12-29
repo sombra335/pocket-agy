@@ -2,9 +2,9 @@
 
 # Pocket AGY
 
-**Desktop Antigravity Hub on Android & Samsung DeX — 100% Native, Zero Ubuntu, Zero PC.**
+**Standalone Native Agent Hub on Android & Samsung DeX — 100% Bare-Metal, Zero Ubuntu, Zero PC.**
 
-[![Download v2.2.0](https://img.shields.io/badge/Download-v2.2.0%20APK-8B5CF6?style=for-the-badge)](https://github.com/sombra335/pocket-agy/releases/latest)
+[![Download v2.2.1](https://img.shields.io/badge/Download-v2.2.1%20APK-8B5CF6?style=for-the-badge)](https://github.com/sombra335/pocket-agy/releases/latest)
 [![Website](https://img.shields.io/badge/Website-Live%20Site-06B6D4?style=for-the-badge)](https://sombra335.github.io/pocket-agy/)
 [![Android](https://img.shields.io/badge/Android-8.0%2B%20ARM64-10B981?style=for-the-badge&logo=android&logoColor=white)](https://github.com/sombra335/pocket-agy)
 [![License](https://img.shields.io/badge/GPLv3-Open%20Source-334155?style=for-the-badge)](LICENSE)
@@ -13,7 +13,7 @@
 
 <img src="docs/screenshots/dex-01-workspace.png" alt="Pocket AGY v2.0 running full Local Desktop Hub on Samsung DeX" width="100%" />
 
-*Full Local Antigravity Desktop Hub (`127.0.0.1:4400`), live `5h / 7d` quota pill, smart `Ctrl+V` screenshot paste, and zero-clutter top bar on Samsung DeX.*
+*Full Local Desktop Hub (`127.0.0.1:4400`), live `5h / 7d` quota pill, smart `Ctrl+V` screenshot paste, and zero-clutter top bar on Samsung DeX.*
 
 </div>
 
@@ -33,8 +33,8 @@
 
 ## Why Pocket AGY v2.2?
 
-- **100% Bare-Metal Native Android ARM64** — Runs Google's official Android Bionic `agy` binary + native `adb` directly via `/system/bin/linker64` with a built-in `bash` shim for agent shell commands. **No Ubuntu, no `proot`, no Termux.**
-- **Matte-Obsidian Antigravity UI + PC Composer Ergonomics** — Clean Antigravity dark design (`#0B0B0D` canvas, obsidian chevron launcher icon), **`Enter` to send / `Shift+Enter` for new line** on both DeX & phone keyboards, live **`5h · 7d` quota pill**, **`Ctrl+V` & Android keyboard image/screenshot paste**, and **in-app GitHub Auto-Updater**.
+- **100% Bare-Metal Native Android ARM64** — Runs the native Android Bionic `agy` binary + native `adb` directly via `/system/bin/linker64` with a built-in `bash` shim for agent shell commands. **No Ubuntu, no `proot`, no Termux.**
+- **Matte-Obsidian UI + PC Composer Ergonomics** — Sleek dark design (`#0B0B0D` canvas, original Pocket AGY obsidian shield icon), **`Enter` to send / `Shift+Enter` for new line** on both DeX & phone keyboards, live **`5h · 7d` quota pill**, **`Ctrl+V` & Android keyboard image/screenshot paste**, and **in-app GitHub Auto-Updater**.
 - **Zero-PC Phone & DeX Control** — Inline notification Wireless ADB pairing, DPI-calibrated glowing control border that auto-suspends before screenshots/UI dumps, safe-corner Stop pill, and App Access Control allowlist.
 - **20 Languages + Quality-of-Life Polish** — Native localization for the 20 most popular languages (auto-detecting system language + in-app selector), double-tap Back exit protection, long-press hard reload, haptic feedback, keep-screen-awake toggle, and automatic custom skill import from `/sdcard/PocketAGY/skills/`.
 - **6 Built-in Android Skills + Safe `GEMINI.md`** — Pre-installs 6 Android/DeX/Swarm skills and auto-teaches the agent its full capabilities while preserving your own custom `GEMINI.md` rules.
@@ -43,9 +43,9 @@
 
 ## 60-Second Quickstart
 
-1. **Install** [`pocket-agy-v2.2.0-arm64.apk`](https://github.com/sombra335/pocket-agy/releases/latest) (or visit [**sombra335.github.io/pocket-agy**](https://sombra335.github.io/pocket-agy/)).
+1. **Install** [`pocket-agy-v2.2.1-arm64.apk`](https://github.com/sombra335/pocket-agy/releases/latest) (or visit [**sombra335.github.io/pocket-agy**](https://sombra335.github.io/pocket-agy/)).
 2. **Tap `Install Engine`** — downloads & SHA-512 verifies native Android `agy` + native `adb` + 6 Android Skills (~15s).
-3. **Tap `Continue with Google`** — opens your browser automatically and launches the Local Desktop Hub.
+3. **Tap `Sign in`** — opens your browser automatically and launches the Local Desktop Hub.
 
 ---
 
@@ -133,7 +133,7 @@ chmod +x build.sh && ./build.sh
 .\build.ps1
 
 # Install on Samsung / Android (use --user 0 to prevent Dual Messenger duplication)
-adb install --user 0 -r ./dist/pocket-agy-v2.2.0-arm64.apk
+adb install --user 0 -r ./dist/pocket-agy-v2.2.1-arm64.apk
 ```
 
 </details>

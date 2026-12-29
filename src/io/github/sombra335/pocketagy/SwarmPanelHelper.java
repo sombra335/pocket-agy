@@ -200,7 +200,7 @@ public class SwarmPanelHelper {
         // Active & Recent Conversations Card
         LinearLayout convCard = makeSectionCard();
         convCard.addView(makeSectionTitle("Saved Local Conversations (agy)"));
-        convCard.addView(makeSectionDesc("Live snapshot from your on-device Antigravity CLI store."));
+        convCard.addView(makeSectionDesc("Live snapshot from your on-device Pocket AGY CLI store."));
 
         convOutputView = new TextView(activity);
         convOutputView.setText("Loading conversations...");

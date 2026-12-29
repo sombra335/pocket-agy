@@ -409,7 +409,7 @@ public class MainActivity extends Activity {
             if (hubUrl != null && !hubUrl.isEmpty()) {
                 loadHubUrlIfNeeded(hubUrl);
             } else {
-                showHubLoadingOverlay("Starting Local Desktop Hub…", "Booting ARM64 Antigravity server on 127.0.0.1:" + DaemonService.HUB_PORT);
+                showHubLoadingOverlay("Starting Local Desktop Hub…", "Booting native ARM64 Hub on 127.0.0.1:" + DaemonService.HUB_PORT);
             }
         } else {
             hideHubLoadingOverlay();
@@ -455,7 +455,7 @@ public class MainActivity extends Activity {
             }
             Toast.makeText(this, "Switched to Local Desktop Hub", Toast.LENGTH_SHORT).show();
         } else {
-            Toast.makeText(this, "Switched to Cloud Antigravity", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Switched to Cloud Workspace", Toast.LENGTH_SHORT).show();
         }
         loadActiveWorkspaceTarget();
     }
@@ -803,7 +803,7 @@ public class MainActivity extends Activity {
 
     private void showUsageDialog() {
         new AlertDialog.Builder(this)
-            .setTitle("Antigravity Quota (5h & 7d)")
+            .setTitle("Usage Quota (5h & 7d)")
             .setMessage(lastUsageDetails)
             .setPositiveButton("Refresh", (d, w) -> fetchUsageAsync(true))
             .setNegativeButton("Close", null)
@@ -2419,7 +2419,7 @@ public class MainActivity extends Activity {
         authCodeRow.setVisibility(View.VISIBLE);
         loginStatusText.setVisibility(View.VISIBLE);
         loginStatusText.setTextColor(Color.parseColor("#8AB4F8"));
-        loginStatusText.setText("Starting Google sign-in...");
+        loginStatusText.setText("Starting account sign-in...");
         new Thread(() -> {
             try {
                 if (loginProcess != null) loginProcess.destroyForcibly();
@@ -2434,7 +2434,7 @@ public class MainActivity extends Activity {
                         opened = true;
                         handler.post(() -> {
                             loginStatusText.setTextColor(Color.parseColor("#8AB4F8"));
-                            loginStatusText.setText("Opening Google Sign-In in browser... Paste the code below.");
+                            loginStatusText.setText("Opening sign-in in browser... Paste the code below.");
                             openInCustomTab(trimmed);
                         });
                     }
@@ -2645,8 +2645,19 @@ public class MainActivity extends Activity {
             }
 
             @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                super.onPageStarted(view, url, favicon);
+                if (view instanceof PocketWebView) {
+                    ((PocketWebView) view).setWorkspaceUrl(url);
+                }
+            }
+
+            @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
+                if (view instanceof PocketWebView) {
+                    ((PocketWebView) view).setWorkspaceUrl(url);
+                }
                 hideHubLoadingOverlay();
                 injectMobileDexCss(view);
             }
@@ -2654,6 +2665,9 @@ public class MainActivity extends Activity {
             @Override
             public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
                 super.doUpdateVisitedHistory(view, url, isReload);
+                if (view instanceof PocketWebView) {
+                    ((PocketWebView) view).setWorkspaceUrl(url);
+                }
                 injectMobileDexCss(view);
             }
         });

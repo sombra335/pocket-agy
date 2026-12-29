@@ -4,22 +4,47 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Matte obsidian squircle background -->
     <path
-        android:fillColor="#111114"
-        android:strokeColor="#2A2A32"
+        android:fillColor="#0E0F14"
+        android:strokeColor="#282B38"
         android:strokeWidth="1.5"
         android:pathData="M24,6h60c10,0 18,8 18,18v60c0,10 -8,18 -18,18h-60c-10,0 -18,-8 -18,-18v-60c0,-10 8,-18 18,-18z" />
+    <!-- Subtle ambient violet glow -->
+    <path
+        android:fillColor="#1C8B5CF6"
+        android:pathData="M54,22 A32,32 0 1,0 54,86 A32,32 0 1,0 54,22 Z" />
+    <!-- Original Pocket AGY shield / pocket emblem -->
+    <path
+        android:fillColor="#171924"
+        android:strokeColor="#8B5CF6"
+        android:strokeWidth="4.5"
+        android:strokeLineJoin="round"
+        android:pathData="M29,34 C29,30 32,27 36,27 H72 C76,27 79,30 79,34 V58 C79,73 68,84 54,84 C40,84 29,73 29,58 Z" />
+    <!-- Luminous cyan pocket trim bar -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#22D3EE"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:pathData="M37,39 H71" />
+    <!-- Crisp white terminal caret '>' -->
     <path
         android:fillColor="#00000000"
         android:strokeColor="#F4F4F6"
-        android:strokeWidth="7.5"
+        android:strokeWidth="5.2"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:pathData="M30,77 C39,59 44,29 54,29 C64,29 69,59 78,77" />
+        android:pathData="M40,54 L50,61 L40,68" />
+    <!-- Emerald live cursor '_' -->
     <path
         android:fillColor="#00000000"
-        android:strokeColor="#D4D4D8"
-        android:strokeWidth="6.5"
+        android:strokeColor="#34D399"
+        android:strokeWidth="5.2"
         android:strokeLineCap="round"
-        android:pathData="M39,62 Q54,51 69,62" />
+        android:pathData="M56,68 H67" />
+    <!-- 4-point autonomous spark accent -->
+    <path
+        android:fillColor="#E0E7FF"
+        android:pathData="M78,18 L80,23 L85,25 L80,27 L78,32 L76,27 L71,25 L76,23 Z" />
 </vector>

@@ -15,9 +15,10 @@ import android.webkit.WebView;
  * Rich-content WebView subclass for Pocket AGY:
  * 1. Advertises image MIME types to Android soft keyboards (Samsung Keyboard, Gboard, SwiftKey)
  *    via EditorInfo.contentMimeTypes and intercepts InputConnection.commitContent() for direct
- *    screenshot / image / GIF paste into the Antigravity composer.
+ *    screenshot / image / GIF paste into the composer.
  * 2. Enforces desktop PC Enter behavior (Enter = Send, Shift+Enter = New Line) across both
- *    Samsung DeX hardware keyboards and Android soft keyboards.
+ *    Samsung DeX hardware keyboards and Android soft keyboards — completely thread-safe
+ *    (never calls WebView.getUrl() from InputConnectionHandlerThread).
  */
 public class PocketWebView extends WebView {
 
@@ -30,6 +31,8 @@ public class PocketWebView extends WebView {
     };
 
     private OnCommitImageListener commitImageListener;
+    // Updated strictly on the UI thread; read safely from InputConnectionHandlerThread.
+    private volatile boolean workspaceUrlActive = false;
 
     public PocketWebView(Context context) {
         super(context);
@@ -39,8 +42,17 @@ public class PocketWebView extends WebView {
         this.commitImageListener = listener;
     }
 
-    private boolean isWorkspaceUrl() {
-        String u = getUrl();
+    public void setWorkspaceUrl(String url) {
+        workspaceUrlActive = isWorkspaceUrlString(url);
+    }
+
+    @Override
+    public void loadUrl(String url) {
+        setWorkspaceUrl(url);
+        super.loadUrl(url);
+    }
+
+    private static boolean isWorkspaceUrlString(String u) {
         if (u == null) return false;
         return u.startsWith("http://127.0.0.1")
             || u.startsWith("http://localhost")
@@ -52,7 +64,7 @@ public class PocketWebView extends WebView {
     }
 
     private boolean handleEnterKeyEvent(KeyEvent event) {
-        if (event == null || !isWorkspaceUrl()) return false;
+        if (event == null || !workspaceUrlActive) return false;
         if (!isEnterKeyCode(event.getKeyCode())) return false;
         if (event.isCtrlPressed() || event.isAltPressed() || event.isMetaPressed()) return false;
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
@@ -97,7 +109,7 @@ public class PocketWebView extends WebView {
 
             @Override
             public boolean commitText(CharSequence text, int newCursorPosition) {
-                if (isWorkspaceUrl() && text != null && text.length() == 1 && text.charAt(0) == '\n') {
+                if (workspaceUrlActive && text != null && text.length() == 1 && text.charAt(0) == '\n') {
                     dispatchEnterToJs(false);
                     return true;
                 }
@@ -106,7 +118,7 @@ public class PocketWebView extends WebView {
 
             @Override
             public boolean performEditorAction(int editorAction) {
-                if (isWorkspaceUrl() && (editorAction == EditorInfo.IME_ACTION_SEND
+                if (workspaceUrlActive && (editorAction == EditorInfo.IME_ACTION_SEND
                         || editorAction == EditorInfo.IME_ACTION_GO
                         || editorAction == EditorInfo.IME_ACTION_DONE)) {
                     dispatchEnterToJs(false);

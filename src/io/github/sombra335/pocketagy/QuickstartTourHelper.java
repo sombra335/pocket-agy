@@ -23,8 +23,8 @@ public class QuickstartTourHelper {
     private static final String[][] STEPS = new String[][] {
         {
             "1 / 4 · Bare-Metal Native Engine",
-            "Desktop Antigravity — 100% Native on Android",
-            "Pocket AGY v2.2 runs Google's official Android ARM64 native binary directly on bare metal (zero Ubuntu, zero proot, zero Termux) and boots the full local Antigravity Web Hub (127.0.0.1:4400) for zero-lag streaming, artifacts, and multi-agent views.\n\n• Switch anytime between Local Hub and Cloud (antigravity.google.com) in the top bar.\n• Enter sends messages and Shift+Enter adds a new line — just like PC."
+            "Pocket AGY — 100% Native on Android",
+            "Pocket AGY v2.2 runs the bare-metal Android ARM64 agy binary directly on-device (zero Ubuntu, zero proot, zero Termux) and boots the full local Desktop Hub (127.0.0.1:4400) for zero-lag streaming, artifacts, and multi-agent views.\n\n• Switch anytime between Local Hub and Cloud in the top bar.\n• Enter sends messages and Shift+Enter adds a new line — just like PC."
         },
         {
             "2 / 4 · Safe Touch & Glowing Control Frame",

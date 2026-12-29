@@ -7,14 +7,14 @@
     <string name="btn_quickstart_tour">🧭 60s Quickstart Tour</string>
     <string name="btn_settings_overlay">⚙ Settings &amp; Overlay</string>
     <string name="card_engine_title">1. Native Android ARM64 Engine</string>
-    <string name="card_engine_desc">Downloads Google\'s official bare-metal Android ARM64 agy binary (SHA-512 verified), native ADB, and 6 Android Skills. Zero Ubuntu, zero proot, zero Termux — 10x faster!</string>
+    <string name="card_engine_desc">Downloads the bare-metal Android ARM64 agy binary (SHA-512 verified), native ADB, and 6 Android Skills. Zero Ubuntu, zero proot, zero Termux — 10x faster!</string>
     <string name="engine_ready_status">Ready for native bare-metal install (~90 MB, 15s)</string>
     <string name="engine_installed">Engine installed ✓</string>
     <string name="btn_install_engine">Install Engine</string>
     <string name="btn_reinstall_engine">Reinstall Engine</string>
-    <string name="card_signin_title">2. Sign in with Google</string>
-    <string name="card_signin_desc">Opens Google Sign-In using your phone\'s browser so you can pick your existing account in one tap, then paste the code below.</string>
-    <string name="btn_signin_google">Sign in with Google</string>
+    <string name="card_signin_title">2. Account Sign-In</string>
+    <string name="card_signin_desc">Opens account sign-in in your phone\'s browser so you can authorize in one tap, then paste the code below.</string>
+    <string name="btn_signin_google">Sign in</string>
     <string name="btn_signed_in">Signed in ✓ (Switch Account)</string>
     <string name="btn_verify_login">Verify Login</string>
     <string name="card_adb_title">3. Phone &amp; DeX Control (Wireless ADB) — Optional</string>
@@ -40,7 +40,7 @@
     <string name="switch_remote_pc">Keep PC Remote Access active in background</string>
     <string name="switch_keep_screen_on">Keep screen awake while app is open</string>
     <string name="label_language">App Language (20 languages + Auto)</string>
-    <string name="label_device_name">Device Name (shown in Antigravity workspace)</string>
+    <string name="label_device_name">Device Name (shown in Pocket AGY workspace)</string>
     <string name="switch_stop_on_exit">Stop agent when closing app (PC mode)</string>
     <string name="btn_disable_battery_kill">Disable Android Battery Kill (Recommended)</string>
     <string name="btn_save_restart">Save &amp; Restart Agent</string>
