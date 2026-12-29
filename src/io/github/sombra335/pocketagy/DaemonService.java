@@ -385,7 +385,7 @@ public class DaemonService extends Service {
                         prefs.getString(KEY_ARTIFACT_POLICY, "asks-for-review"),
                         prefs.getBoolean(KEY_ALLOW_NON_WORKSPACE, false)
                     );
-                    appendLog(logOut, "Pocket AGY v2.0 Native synced helpers, 6 skills & settings for " + safeName);
+                    appendLog(logOut, "Pocket AGY v2.2 Native synced helpers, bash shim, 6 skills & settings for " + safeName);
                 } catch (Exception memEx) {
                     appendLog(logOut, "WARN: startup sync failed: " + memEx.getMessage());
                 }
@@ -564,7 +564,7 @@ public class DaemonService extends Service {
             ? new Notification.Builder(this, CHANNEL_ID)
             : new Notification.Builder(this);
 
-        return b.setContentTitle("Pocket AGY v2.0 Native")
+        return b.setContentTitle("Pocket AGY v2.2 Native")
             .setContentText(text)
             .setSmallIcon(android.R.drawable.stat_notify_sync)
             .setContentIntent(pi)

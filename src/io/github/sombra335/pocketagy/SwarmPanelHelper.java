@@ -76,7 +76,7 @@ public class SwarmPanelHelper {
 
         LinearLayout root = new LinearLayout(activity);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackground(pill("#07070B", "#26FFFFFF", 20));
+        root.setBackground(pill("#111114", "#232328", 16));
         root.setPadding(dp(16), dp(14), dp(16), dp(16));
 
         // Header
@@ -87,9 +87,9 @@ public class SwarmPanelHelper {
 
         TextView title = new TextView(activity);
         title.setText("Swarms & Agent View");
-        title.setTextColor(Color.parseColor("#FFFFFF"));
-        title.setTextSize(18f);
-        title.setTypeface(Typeface.SERIF, Typeface.BOLD);
+        title.setTextColor(Color.parseColor("#ECECEF"));
+        title.setTextSize(17f);
+        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         header.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         Button refreshBtn = makeSmallBtn("↻ Sync");
@@ -348,7 +348,7 @@ public class SwarmPanelHelper {
     private LinearLayout makeSectionCard() {
         LinearLayout card = new LinearLayout(activity);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(pill("#0A0A0F", "#1AFFFFFF", 16));
+        card.setBackground(pill("#151519", "#24242A", 14));
         card.setPadding(dp(14), dp(12), dp(14), dp(14));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -386,7 +386,7 @@ public class SwarmPanelHelper {
         b.setMinHeight(0);
         b.setMinimumHeight(0);
         b.setPadding(dp(10), dp(6), dp(10), dp(6));
-        b.setBackground(pill("#14141C", "#26FFFFFF", 12));
+        b.setBackground(pill("#1A1A1F", "#2C2C34", 10));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, dp(34));
         lp.leftMargin = dp(6);

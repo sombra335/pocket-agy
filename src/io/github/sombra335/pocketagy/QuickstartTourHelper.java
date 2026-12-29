@@ -24,7 +24,7 @@ public class QuickstartTourHelper {
         {
             "1 / 4 · Bare-Metal Native Engine",
             "Desktop Antigravity — 100% Native on Android",
-            "Pocket AGY v2.0 runs Google's official Android ARM64 native binary directly on bare metal (zero Ubuntu, zero proot, zero Termux) and boots the full local Antigravity Web Hub (127.0.0.1:4400) for zero-lag streaming, artifacts, and multi-agent views.\n\n• Switch anytime between Local Hub and Cloud (antigravity.google.com) in the top bar.\n• Auto-heal watchdog + battery exemption keep your local agent rock-solid."
+            "Pocket AGY v2.2 runs Google's official Android ARM64 native binary directly on bare metal (zero Ubuntu, zero proot, zero Termux) and boots the full local Antigravity Web Hub (127.0.0.1:4400) for zero-lag streaming, artifacts, and multi-agent views.\n\n• Switch anytime between Local Hub and Cloud (antigravity.google.com) in the top bar.\n• Enter sends messages and Shift+Enter adds a new line — just like PC."
         },
         {
             "2 / 4 · Safe Touch & Glowing Control Frame",
@@ -33,13 +33,13 @@ public class QuickstartTourHelper {
         },
         {
             "3 / 4 · Swarms & Built-In Command Runner",
-            "Launch /teamwork Swarms & Linux Commands",
-            "Use the bottom thumb dock (Phone) or left desktop rail (Samsung DeX) to open:\n\n• Swarms: One-tap /teamwork, /goal, /plan, /boost presets, live local conversations, and headless CLI turns.\n• Terminal: Run bash, git, python3, adb, pocket-tap-text, and pocket-type directly on-device."
+            "Launch /teamwork Swarms & Native Commands",
+            "Use the bottom thumb dock (Phone) or top bar & shortcuts (Samsung DeX) to open:\n\n• Swarms (Ctrl+M): One-tap /teamwork, /goal, /plan, /boost presets, live local conversations, and headless CLI turns.\n• Terminal (Ctrl+T): Run native agy, adb, sh, toybox, pocket-tap-text, and pocket-type directly on-device."
         },
         {
             "4 / 4 · Samsung DeX & 6 Android Skills",
             "Built for Desktop Mode & Power Users",
-            "Pocket AGY ships with 6 pre-installed Android Skills (phone control, media/system, intents/files, DeX workspace, command runner, and agent swarms) plus shared storage at /sdcard/PocketAGY.\n\nDeX Keyboard Shortcuts:\n• Ctrl+K — Quick Slash Commands\n• Ctrl+M — Swarms & Agent View\n• Ctrl+T — Built-in Terminal\n• Ctrl+R — Reload · Ctrl+, — Settings"
+            "Pocket AGY ships with 6 pre-installed Android Skills (phone control, media/system, intents/files, DeX workspace, command runner, and agent swarms) plus shared storage at /sdcard/PocketAGY.\n\nDeX Keyboard Shortcuts:\n• Enter — Send · Shift+Enter — New Line\n• Ctrl+V — Smart Screenshot Paste\n• Ctrl+K — Commands · Ctrl+M — Swarms · Ctrl+T — Terminal"
         }
     };
 
@@ -57,7 +57,7 @@ public class QuickstartTourHelper {
 
         LinearLayout root = new LinearLayout(activity);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackground(pill("#09090F", "#338B5CF6", 22));
+        root.setBackground(pill("#111114", "#232328", 16));
         root.setPadding(dp(20), dp(18), dp(20), dp(18));
 
         final TextView badgeTv = new TextView(activity);
@@ -67,9 +67,9 @@ public class QuickstartTourHelper {
         root.addView(badgeTv);
 
         final TextView titleTv = new TextView(activity);
-        titleTv.setTextColor(Color.parseColor("#FFFFFF"));
-        titleTv.setTextSize(20f);
-        titleTv.setTypeface(Typeface.SERIF, Typeface.BOLD);
+        titleTv.setTextColor(Color.parseColor("#ECECEF"));
+        titleTv.setTextSize(19f);
+        titleTv.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         titleTv.setPadding(0, dp(6), 0, dp(10));
         root.addView(titleTv);
 

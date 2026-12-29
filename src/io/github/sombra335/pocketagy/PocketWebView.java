@@ -4,6 +4,7 @@ import android.content.Context;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.KeyEvent;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputConnectionWrapper;
@@ -11,10 +12,12 @@ import android.view.inputmethod.InputContentInfo;
 import android.webkit.WebView;
 
 /**
- * Rich-content WebView subclass that advertises image MIME types to Android soft keyboards
- * (Samsung Keyboard, Gboard, SwiftKey) via EditorInfo.contentMimeTypes and intercepts
- * InputConnection.commitContent() so tapping screenshots, images, or GIFs in the Android
- * keyboard clipboard tray pastes them directly into the Antigravity workspace composer.
+ * Rich-content WebView subclass for Pocket AGY:
+ * 1. Advertises image MIME types to Android soft keyboards (Samsung Keyboard, Gboard, SwiftKey)
+ *    via EditorInfo.contentMimeTypes and intercepts InputConnection.commitContent() for direct
+ *    screenshot / image / GIF paste into the Antigravity composer.
+ * 2. Enforces desktop PC Enter behavior (Enter = Send, Shift+Enter = New Line) across both
+ *    Samsung DeX hardware keyboards and Android soft keyboards.
  */
 public class PocketWebView extends WebView {
 
@@ -36,39 +39,107 @@ public class PocketWebView extends WebView {
         this.commitImageListener = listener;
     }
 
+    private boolean isWorkspaceUrl() {
+        String u = getUrl();
+        if (u == null) return false;
+        return u.startsWith("http://127.0.0.1")
+            || u.startsWith("http://localhost")
+            || u.startsWith("https://antigravity.google.com");
+    }
+
+    private static boolean isEnterKeyCode(int keyCode) {
+        return keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER;
+    }
+
+    private boolean handleEnterKeyEvent(KeyEvent event) {
+        if (event == null || !isWorkspaceUrl()) return false;
+        if (!isEnterKeyCode(event.getKeyCode())) return false;
+        if (event.isCtrlPressed() || event.isAltPressed() || event.isMetaPressed()) return false;
+        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+            if (event.getRepeatCount() == 0) {
+                dispatchEnterToJs(event.isShiftPressed());
+            }
+            return true;
+        }
+        return event.getAction() == KeyEvent.ACTION_UP;
+    }
+
+    private void dispatchEnterToJs(final boolean isShift) {
+        post(() -> evaluateJavascript(
+            "window.__pocketAgyKeyEnter && window.__pocketAgyKeyEnter(" + isShift + ");",
+            null
+        ));
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (handleEnterKeyEvent(event)) {
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
     @Override
     public InputConnection onCreateInputConnection(EditorInfo outAttrs) {
         InputConnection ic = super.onCreateInputConnection(outAttrs);
         if (ic == null) return null;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1 && outAttrs != null) {
             outAttrs.contentMimeTypes = IMAGE_MIMES;
-            return new InputConnectionWrapper(ic, false) {
-                @Override
-                public boolean commitContent(InputContentInfo inputContentInfo, int flags, Bundle opts) {
-                    if (inputContentInfo != null && commitImageListener != null) {
-                        if ((flags & InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION) != 0) {
-                            try {
-                                inputContentInfo.requestPermission();
-                            } catch (Exception e) {
-                                return false;
-                            }
-                        }
-                        Uri uri = inputContentInfo.getContentUri();
-                        String mime = "image/png";
-                        if (inputContentInfo.getDescription() != null
-                                && inputContentInfo.getDescription().getMimeTypeCount() > 0) {
-                            String m = inputContentInfo.getDescription().getMimeType(0);
-                            if (m != null && !m.isEmpty()) mime = m;
-                        }
-                        if (uri != null) {
-                            commitImageListener.onCommitImage(uri, mime, inputContentInfo);
-                            return true;
+        }
+        return new InputConnectionWrapper(ic, false) {
+            @Override
+            public boolean sendKeyEvent(KeyEvent event) {
+                if (handleEnterKeyEvent(event)) {
+                    return true;
+                }
+                return super.sendKeyEvent(event);
+            }
+
+            @Override
+            public boolean commitText(CharSequence text, int newCursorPosition) {
+                if (isWorkspaceUrl() && text != null && text.length() == 1 && text.charAt(0) == '\n') {
+                    dispatchEnterToJs(false);
+                    return true;
+                }
+                return super.commitText(text, newCursorPosition);
+            }
+
+            @Override
+            public boolean performEditorAction(int editorAction) {
+                if (isWorkspaceUrl() && (editorAction == EditorInfo.IME_ACTION_SEND
+                        || editorAction == EditorInfo.IME_ACTION_GO
+                        || editorAction == EditorInfo.IME_ACTION_DONE)) {
+                    dispatchEnterToJs(false);
+                    return true;
+                }
+                return super.performEditorAction(editorAction);
+            }
+
+            @Override
+            public boolean commitContent(InputContentInfo inputContentInfo, int flags, Bundle opts) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1
+                        && inputContentInfo != null && commitImageListener != null) {
+                    if ((flags & InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION) != 0) {
+                        try {
+                            inputContentInfo.requestPermission();
+                        } catch (Exception e) {
+                            return false;
                         }
                     }
-                    return super.commitContent(inputContentInfo, flags, opts);
+                    Uri uri = inputContentInfo.getContentUri();
+                    String mime = "image/png";
+                    if (inputContentInfo.getDescription() != null
+                            && inputContentInfo.getDescription().getMimeTypeCount() > 0) {
+                        String m = inputContentInfo.getDescription().getMimeType(0);
+                        if (m != null && !m.isEmpty()) mime = m;
+                    }
+                    if (uri != null) {
+                        commitImageListener.onCommitImage(uri, mime, inputContentInfo);
+                        return true;
+                    }
                 }
-            };
-        }
-        return ic;
+                return super.commitContent(inputContentInfo, flags, opts);
+            }
+        };
     }
 }

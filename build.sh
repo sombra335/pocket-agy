@@ -36,7 +36,7 @@ done
 rm -rf "$BUILD"
 mkdir -p "$BUILD/gen" "$BUILD/obj" "$BUILD/dex" "$BUILD/res_compiled" "$DIST"
 
-VERSION_NAME="$(python3 -c "import xml.etree.ElementTree as ET; r=ET.parse('$ROOT/AndroidManifest.xml').getroot(); print(r.attrib.get('{http://schemas.android.com/apk/res/android}versionName','2.0.0'))")"
+VERSION_NAME="$(python3 -c "import xml.etree.ElementTree as ET; r=ET.parse('$ROOT/AndroidManifest.xml').getroot(); print(r.attrib.get('{http://schemas.android.com/apk/res/android}versionName','2.2.0'))")"
 OUT_APK="$DIST/pocket-agy-v${VERSION_NAME}-arm64.apk"
 
 echo "Building Pocket AGY v${VERSION_NAME} using $ANDROID_JAR"

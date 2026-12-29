@@ -829,17 +829,17 @@
     <section class="hero">
       <div class="hero-badge stagger stagger-1">
         <span class="hero-badge-dot" aria-hidden="true"></span>
-        <span>v2.0.0 · Local Desktop Hub · Phone &amp; Samsung DeX</span>
+        <span>v2.2.0 · Matte-Obsidian UI · Local Desktop Hub · Phone &amp; Samsung DeX</span>
       </div>
       <h1 class="hero-title font-serif stagger stagger-2">
         Desktop AGY &amp; swarms in your <span class="shimmer-word">pocket.</span>
       </h1>
       <p class="hero-sub stagger stagger-3">
-        Pocket AGY v2.0 runs Google's official bare-metal Android ARM64 binary directly on-device (zero Ubuntu, zero proot, zero Termux) — powering the local Antigravity Desktop Hub (127.0.0.1:4400), /teamwork Swarms, Command Runner, In-App Auto-Updater, and safe Phone &amp; Samsung DeX control.
+        Pocket AGY v2.2 runs Google's official bare-metal Android ARM64 binary directly on-device (zero Ubuntu, zero proot, zero Termux) — powering the local Antigravity Desktop Hub (127.0.0.1:4400), PC Enter/Shift+Enter composer controls, /teamwork Swarms, Command Runner, In-App Auto-Updater, and safe Phone &amp; Samsung DeX control.
       </p>
       <div class="hero-actions stagger stagger-4">
         <a href="https://github.com/sombra335/pocket-agy/releases/latest" class="shiny-btn-wrap" id="hero-download-btn">
-          <span class="shiny-btn-inner" id="hero-download-label">Download v2.0.0 APK (ARM64)</span>
+          <span class="shiny-btn-inner" id="hero-download-label">Download v2.2.0 APK (ARM64)</span>
         </a>
         <a href="https://github.com/sombra335/pocket-agy" class="hero-link">View on GitHub</a>
       </div>
@@ -957,18 +957,18 @@
           <button type="button" class="copy-btn font-mono" id="copy-code-btn">Copy</button>
         </div>
         <pre class="code-body font-mono"><code id="code-snippet"><span class="tok-cmt"># 1. Install on Samsung / Android ARM64 into primary user 0</span>
-<span class="tok-kw">adb</span> install <span class="tok-cls">--user 0</span> -r <span class="tok-str">pocket-agy-v2.0.0-arm64.apk</span>
+<span class="tok-kw">adb</span> install <span class="tok-cls">--user 0</span> -r <span class="tok-str">pocket-agy-v2.2.0-arm64.apk</span>
 
 <span class="tok-cmt"># 2. Or build directly from source on Linux / Termux (or .\build.ps1 on Windows)</span>
 <span class="tok-kw">./build.sh</span>
 
-<span class="tok-cmt"># 3. Inside Pocket AGY v2.0:</span>
-<span class="tok-cmt">#    Install Engine (~35 MB) -&gt; Sign in -&gt; Launch Local Desktop Hub (:4400)</span>
-<span class="tok-cmt">#    Open Swarms (Ctrl+M), Command Runner (Ctrl+T), or Slash Cmds (Ctrl+K)</span>
+<span class="tok-cmt"># 3. Inside Pocket AGY v2.2:</span>
+<span class="tok-cmt">#    Install Engine (~90 MB, 15s) -&gt; Sign in -&gt; Launch Local Desktop Hub (:4400)</span>
+<span class="tok-cmt">#    Enter = Send, Shift+Enter = New Line · Ctrl+V = Smart Screenshot Paste</span>
 
-<span class="tok-cmt"># 4. Reliable self-ADB helpers included inside proot</span>
+<span class="tok-cmt"># 4. Reliable self-ADB helpers included natively on Android</span>
 <span class="tok-kw">pocket-tap-text</span> <span class="tok-str">"Search"</span>
-<span class="tok-kw">pocket-type</span> <span class="tok-str">"Hello from Pocket AGY v2.0"</span></code></pre>
+<span class="tok-kw">pocket-type</span> <span class="tok-str">"Hello from Pocket AGY v2.2"</span></code></pre>
       </div>
     </section>
   </main>
@@ -1001,7 +1001,7 @@
           <ul>
             <li><a href="#setup">Android 8.0+ ARM64</a></li>
             <li><a href="#setup">Samsung DeX</a></li>
-            <li><a href="#setup">Ubuntu 24.04 proot</a></li>
+            <li><a href="#setup">Bare-Metal Android ARM64</a></li>
           </ul>
         </div>
       </div>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Pocket AGY</string>
-    <string name="welcome_badge">POCKET AGY v2.1 · PHONE &amp; SAMSUNG DEX</string>
+    <string name="welcome_badge">POCKET AGY v2.2 · PHONE &amp; SAMSUNG DEX</string>
     <string name="welcome_title">Welcome to Pocket AGY</string>
     <string name="welcome_subtitle">Desktop-grade local ARM64 Hub &amp; Zero-PC control for %1$s</string>
     <string name="btn_quickstart_tour">🧭 60s Quickstart Tour</string>

@@ -164,7 +164,7 @@ public class AppUpdaterHelper {
 
         LinearLayout root = new LinearLayout(activity);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackground(pill("#09090F", "#338B5CF6", 20));
+        root.setBackground(pill("#111114", "#232328", 16));
         root.setPadding(dp(18), dp(16), dp(18), dp(16));
 
         TextView badge = new TextView(activity);
@@ -176,9 +176,9 @@ public class AppUpdaterHelper {
 
         TextView title = new TextView(activity);
         title.setText("Pocket AGY v" + latestVer);
-        title.setTextColor(Color.parseColor("#FFFFFF"));
-        title.setTextSize(20f);
-        title.setTypeface(Typeface.SERIF, Typeface.BOLD);
+        title.setTextColor(Color.parseColor("#ECECEF"));
+        title.setTextSize(19f);
+        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         title.setPadding(0, dp(4), 0, dp(8));
         root.addView(title);
 

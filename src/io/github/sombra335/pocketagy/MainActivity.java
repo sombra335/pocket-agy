@@ -17,6 +17,7 @@ import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -30,8 +31,11 @@ import android.provider.MediaStore;
 import android.provider.Settings;
 import android.text.Editable;
 import android.text.InputType;
+import android.text.SpannableString;
+import android.text.Spanned;
 import android.text.TextUtils;
 import android.text.TextWatcher;
+import android.text.style.ForegroundColorSpan;
 import android.util.Base64;
 import android.view.DragEvent;
 import android.view.Gravity;
@@ -51,6 +55,7 @@ import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
@@ -124,7 +129,8 @@ public class MainActivity extends Activity {
     private TextView hubLoadingTitle;
     private TextView hubLoadingSub;
 
-    // Header & Adaptive Chrome (Clean single-row Top Bar + minimal Phone Bottom Bar — zero clutter)
+    // Header & Adaptive Chrome (Antigravity matte-obsidian Top Bar + minimal Phone Bottom Bar)
+    private ImageView brandMarkView;
     private TextView brandTitleText;
     private TextView devicePillBtn;
     private Button modeSwitchPillBtn;
@@ -296,7 +302,7 @@ public class MainActivity extends Activity {
 
         rootLayout = new LinearLayout(this);
         rootLayout.setOrientation(LinearLayout.VERTICAL);
-        rootLayout.setBackgroundColor(Color.parseColor("#030303"));
+        rootLayout.setBackgroundColor(Color.parseColor("#0B0B0D"));
         rootLayout.setFitsSystemWindows(true);
 
         buildWorkspaceView();
@@ -460,45 +466,53 @@ public class MainActivity extends Activity {
         boolean compact = getResources().getConfiguration().screenWidthDp < 540;
         modeSwitchPillBtn.setText(hub ? (compact ? "⚡" : "⚡ Hub") : (compact ? "☁" : "☁ Cloud"));
         modeSwitchPillBtn.setTextColor(Color.parseColor(hub ? "#C4B5FD" : "#93C5FD"));
-        modeSwitchPillBtn.setBackground(pillDrawable(hub ? "#1A132F" : "#0E1A2B", hub ? "#6D28D9" : "#1D4ED8", 99));
+        modeSwitchPillBtn.setBackground(pillDrawable(hub ? "#1E1A2D" : "#151E2E", hub ? "#3B315E" : "#253A5E", 10));
     }
 
     private void buildWorkspaceView() {
         workspaceView = new LinearLayout(this);
         workspaceView.setOrientation(LinearLayout.VERTICAL);
 
-        // Clean single-row Top Bar (generous vertical padding so DeX titlebar & Phone cutouts never clip)
+        // Clean Antigravity matte-obsidian Top Bar (generous padding so DeX titlebar & Phone cutouts never clip)
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setBackgroundColor(Color.parseColor("#0A0A0A"));
-        bar.setMinimumHeight(dp(50));
-        bar.setPadding(dp(10), dp(10), dp(10), dp(10));
+        bar.setBackgroundColor(Color.parseColor("#111114"));
+        bar.setMinimumHeight(dp(48));
+        bar.setPadding(dp(12), dp(8), dp(12), dp(8));
         bar.setGravity(Gravity.CENTER_VERTICAL);
+
+        brandMarkView = new ImageView(this);
+        brandMarkView.setImageResource(R.drawable.ic_brand_mark);
+        brandMarkView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        LinearLayout.LayoutParams markLp = new LinearLayout.LayoutParams(dp(16), dp(16));
+        markLp.rightMargin = dp(7);
+        bar.addView(brandMarkView, markLp);
 
         brandTitleText = new TextView(this);
         brandTitleText.setText("Pocket AGY");
-        brandTitleText.setTextColor(Color.parseColor("#FFFFFF"));
-        brandTitleText.setTextSize(15f);
-        brandTitleText.setTypeface(Typeface.SERIF, Typeface.BOLD);
+        brandTitleText.setTextColor(Color.parseColor("#ECECEF"));
+        brandTitleText.setTextSize(14.5f);
+        brandTitleText.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        brandTitleText.setLetterSpacing(-0.01f);
         brandTitleText.setSingleLine(true);
         bar.addView(brandTitleText);
 
         devicePillBtn = new TextView(this);
-        devicePillBtn.setText("● " + getDeviceName());
-        devicePillBtn.setTextColor(Color.parseColor("#FBBF24"));
         devicePillBtn.setTextSize(11.5f);
-        devicePillBtn.setTypeface(null, Typeface.BOLD);
+        devicePillBtn.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         devicePillBtn.setSingleLine(true);
         devicePillBtn.setEllipsize(TextUtils.TruncateAt.END);
         devicePillBtn.setGravity(Gravity.CENTER_VERTICAL);
-        devicePillBtn.setBackground(pillDrawable("#121216", "#26FFFFFF", 16));
-        devicePillBtn.setPadding(dp(10), dp(5), dp(10), dp(5));
+        devicePillBtn.setMinHeight(dp(28));
+        devicePillBtn.setBackground(pillDrawable("#1A1A1F", "#2A2A31", 14));
+        devicePillBtn.setPadding(dp(10), dp(4), dp(10), dp(4));
+        setDevicePillState("#FBBF24", getDeviceName());
         devicePillBtn.setOnClickListener(v -> {
             if (DaemonService.isRunning()) stopDaemonService();
             else startDaemonService();
         });
         LinearLayout.LayoutParams pillLp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, dp(32));
+            ViewGroup.LayoutParams.WRAP_CONTENT, dp(30));
         pillLp.leftMargin = dp(8);
         bar.addView(devicePillBtn, pillLp);
 
@@ -509,16 +523,16 @@ public class MainActivity extends Activity {
         // Minimalist 5h / 7d Quota Pill (tap for full breakdown + refresh)
         usagePillBtn = new TextView(this);
         usagePillBtn.setText("5h -- · 7d --");
-        usagePillBtn.setTextColor(Color.parseColor("#94A3B8"));
+        usagePillBtn.setTextColor(Color.parseColor("#9CA3AF"));
         usagePillBtn.setTextSize(11f);
         usagePillBtn.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         usagePillBtn.setSingleLine(true);
         usagePillBtn.setGravity(Gravity.CENTER_VERTICAL);
-        usagePillBtn.setBackground(pillDrawable("#101018", "#24FFFFFF", 16));
+        usagePillBtn.setBackground(pillDrawable("#1A1A1F", "#2A2A31", 14));
         usagePillBtn.setPadding(dp(9), dp(4), dp(9), dp(4));
         usagePillBtn.setOnClickListener(v -> showUsageDialog());
         LinearLayout.LayoutParams uLp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, dp(32));
+            ViewGroup.LayoutParams.WRAP_CONTENT, dp(30));
         uLp.leftMargin = dp(6);
         bar.addView(usagePillBtn, uLp);
 
@@ -554,8 +568,7 @@ public class MainActivity extends Activity {
         });
         bar.addView(termHeaderBtn);
 
-        reloadHeaderBtn = makeHeaderBtn("↻");
-        reloadHeaderBtn.setTextSize(14f);
+        reloadHeaderBtn = makeGhostIconBtn("↻");
         reloadHeaderBtn.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
             if (isLocalHubMode() && DaemonService.getCurrentHubUrl() == null) {
@@ -572,7 +585,7 @@ public class MainActivity extends Activity {
         });
         bar.addView(reloadHeaderBtn);
 
-        settingsHeaderBtn = makeHeaderBtn("⚙");
+        settingsHeaderBtn = makeGhostIconBtn("⚙");
         settingsHeaderBtn.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
             openSettingsView();
@@ -583,7 +596,7 @@ public class MainActivity extends Activity {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         View divider = new View(this);
-        divider.setBackgroundColor(Color.parseColor("#1AFFFFFF"));
+        divider.setBackgroundColor(Color.parseColor("#232328"));
         workspaceView.addView(divider, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
 
@@ -605,7 +618,7 @@ public class MainActivity extends Activity {
         hubLoadingOverlay = new LinearLayout(this);
         hubLoadingOverlay.setOrientation(LinearLayout.VERTICAL);
         hubLoadingOverlay.setGravity(Gravity.CENTER);
-        hubLoadingOverlay.setBackgroundColor(Color.parseColor("#050508"));
+        hubLoadingOverlay.setBackgroundColor(Color.parseColor("#0B0B0D"));
         hubLoadingOverlay.setPadding(dp(28), dp(28), dp(28), dp(28));
         hubLoadingOverlay.setVisibility(View.GONE);
 
@@ -614,16 +627,16 @@ public class MainActivity extends Activity {
 
         hubLoadingTitle = new TextView(this);
         hubLoadingTitle.setText(getString(R.string.hub_loading_title));
-        hubLoadingTitle.setTextColor(Color.parseColor("#FFFFFF"));
-        hubLoadingTitle.setTextSize(18f);
-        hubLoadingTitle.setTypeface(Typeface.SERIF, Typeface.BOLD);
+        hubLoadingTitle.setTextColor(Color.parseColor("#ECECEF"));
+        hubLoadingTitle.setTextSize(17f);
+        hubLoadingTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         hubLoadingTitle.setGravity(Gravity.CENTER);
         hubLoadingTitle.setPadding(0, dp(14), 0, dp(6));
         hubLoadingOverlay.addView(hubLoadingTitle);
 
         hubLoadingSub = new TextView(this);
         hubLoadingSub.setText(getString(R.string.hub_loading_sub, DaemonService.HUB_PORT));
-        hubLoadingSub.setTextColor(Color.parseColor("#94A3B8"));
+        hubLoadingSub.setTextColor(Color.parseColor("#9CA3AF"));
         hubLoadingSub.setTextSize(12.5f);
         hubLoadingSub.setGravity(Gravity.CENTER);
         hubLoadingOverlay.addView(hubLoadingSub);
@@ -664,7 +677,7 @@ public class MainActivity extends Activity {
     private LinearLayout buildPhoneBottomDock() {
         LinearLayout dock = new LinearLayout(this);
         dock.setOrientation(LinearLayout.HORIZONTAL);
-        dock.setBackgroundColor(Color.parseColor("#0A0A0E"));
+        dock.setBackgroundColor(Color.parseColor("#111114"));
         dock.setPadding(dp(8), dp(6), dp(8), dp(8));
         dock.setGravity(Gravity.CENTER_VERTICAL);
 
@@ -1058,13 +1071,13 @@ public class MainActivity extends Activity {
         b.setAllCaps(false);
         b.setTextSize(11.5f);
         b.setTypeface(null, Typeface.BOLD);
-        b.setTextColor(Color.parseColor("#E2E8F0"));
+        b.setTextColor(Color.parseColor("#ECECEF"));
         b.setMinWidth(0);
         b.setMinimumWidth(0);
         b.setMinHeight(0);
         b.setMinimumHeight(0);
         b.setSingleLine(true);
-        b.setBackground(pillDrawable("#12121A", "#24FFFFFF", 14));
+        b.setBackground(pillDrawable("#1A1A1F", "#2C2C34", 10));
         b.setOnClickListener(listener);
         return b;
     }
@@ -1160,7 +1173,7 @@ public class MainActivity extends Activity {
     private void buildOnboardingView() {
         onboardingView = new ScrollView(this);
         onboardingView.setFillViewport(true);
-        onboardingView.setBackgroundColor(Color.parseColor("#030303"));
+        onboardingView.setBackgroundColor(Color.parseColor("#0B0B0D"));
 
         onboardingContainer = new LinearLayout(this);
         onboardingContainer.setOrientation(LinearLayout.VERTICAL);
@@ -1170,25 +1183,25 @@ public class MainActivity extends Activity {
 
         TextView badge = new TextView(this);
         badge.setText(getString(R.string.welcome_badge));
-        badge.setTextColor(Color.parseColor("#A78BFA"));
+        badge.setTextColor(Color.parseColor("#D4D4D8"));
         badge.setTextSize(11f);
-        badge.setTypeface(null, Typeface.BOLD);
-        badge.setBackground(pillDrawable("#141024", "#4C1D95", 99));
+        badge.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        badge.setBackground(pillDrawable("#1A1A1F", "#2C2C34", 99));
         badge.setPadding(dp(12), dp(4), dp(12), dp(4));
         container.addView(badge);
 
         TextView title = new TextView(this);
         title.setText(getString(R.string.welcome_title));
-        title.setTextColor(Color.parseColor("#F8FAFC"));
-        title.setTextSize(26f);
-        title.setTypeface(Typeface.SERIF, Typeface.BOLD);
+        title.setTextColor(Color.parseColor("#ECECEF"));
+        title.setTextSize(24f);
+        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         title.setGravity(Gravity.CENTER);
         title.setPadding(0, dp(10), 0, 0);
         container.addView(title);
 
         TextView subtitle = new TextView(this);
         subtitle.setText(getString(R.string.welcome_subtitle, getDeviceName()));
-        subtitle.setTextColor(Color.parseColor("#94A3B8"));
+        subtitle.setTextColor(Color.parseColor("#9CA3AF"));
         subtitle.setTextSize(13.5f);
         subtitle.setGravity(Gravity.CENTER);
         subtitle.setPadding(0, dp(6), 0, dp(16));
@@ -1279,13 +1292,13 @@ public class MainActivity extends Activity {
     private void buildSettingsView() {
         settingsView = new LinearLayout(this);
         settingsView.setOrientation(LinearLayout.VERTICAL);
-        settingsView.setBackgroundColor(Color.parseColor("#030303"));
+        settingsView.setBackgroundColor(Color.parseColor("#0B0B0D"));
         settingsView.setVisibility(View.GONE);
 
         // Top Bar with Back button
         LinearLayout topBar = new LinearLayout(this);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
-        topBar.setBackgroundColor(Color.parseColor("#0A0A0A"));
+        topBar.setBackgroundColor(Color.parseColor("#111114"));
         topBar.setPadding(dp(14), dp(10), dp(14), dp(10));
         topBar.setGravity(Gravity.CENTER_VERTICAL);
 
@@ -1297,9 +1310,9 @@ public class MainActivity extends Activity {
 
         TextView title = new TextView(this);
         title.setText(getString(R.string.settings_title));
-        title.setTextColor(Color.parseColor("#FFFFFF"));
-        title.setTextSize(18f);
-        title.setTypeface(Typeface.SERIF, Typeface.BOLD);
+        title.setTextColor(Color.parseColor("#ECECEF"));
+        title.setTextSize(17f);
+        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         tLp.leftMargin = dp(14);
@@ -1309,14 +1322,14 @@ public class MainActivity extends Activity {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         View divider = new View(this);
-        divider.setBackgroundColor(Color.parseColor("#1AFFFFFF"));
+        divider.setBackgroundColor(Color.parseColor("#232328"));
         settingsView.addView(divider, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
 
         // Clean 4-tab switcher for Settings
         LinearLayout tabBar = new LinearLayout(this);
         tabBar.setOrientation(LinearLayout.HORIZONTAL);
-        tabBar.setBackgroundColor(Color.parseColor("#0A0A0A"));
+        tabBar.setBackgroundColor(Color.parseColor("#111114"));
         tabBar.setPadding(dp(14), dp(8), dp(14), dp(10));
         tabAgentBtn = makeChipBtn(getString(R.string.tab_agent), v -> selectSettingsTab(0));
         tabOverlayBtn = makeChipBtn(getString(R.string.tab_overlay), v -> selectSettingsTab(1));
@@ -1504,9 +1517,9 @@ public class MainActivity extends Activity {
         });
 
         settingsAdbOutput = new TextView(this);
-        settingsAdbOutput.setTextColor(Color.parseColor("#94A3B8"));
+        settingsAdbOutput.setTextColor(Color.parseColor("#9CA3AF"));
         settingsAdbOutput.setTextSize(12f);
-        settingsAdbOutput.setBackground(pillDrawable("#0B0E14", "#1E293B"));
+        settingsAdbOutput.setBackground(pillDrawable("#111114", "#232328", 10));
         settingsAdbOutput.setPadding(dp(12), dp(10), dp(12), dp(10));
         settingsAdbOutput.setVisibility(View.GONE);
         LinearLayout.LayoutParams outLp = new LinearLayout.LayoutParams(
@@ -1810,7 +1823,7 @@ public class MainActivity extends Activity {
         if (nowStorage && !lastStorageGranted && DaemonService.isRunning()) {
             stopDaemonService();
             handler.postDelayed(this::startDaemonService, 600);
-            Toast.makeText(this, "Storage granted! Restarting agent to mount /root/shared…", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Storage granted! Syncing /sdcard/PocketAGY ($HOME/shared)…", Toast.LENGTH_SHORT).show();
         }
         lastStorageGranted = nowStorage;
         if (settingsView != null && settingsView.getVisibility() == View.VISIBLE) {
@@ -1957,7 +1970,7 @@ public class MainActivity extends Activity {
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(dp(12), dp(10), dp(12), dp(10));
-            row.setBackground(pillDrawable("#050507", "#1AFFFFFF", 14));
+            row.setBackground(pillDrawable("#111114", "#232328", 10));
             LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             rLp.bottomMargin = dp(8);
@@ -1966,9 +1979,9 @@ public class MainActivity extends Activity {
             textCol.setOrientation(LinearLayout.VERTICAL);
             TextView nameTv = new TextView(this);
             nameTv.setText(app.label);
-            nameTv.setTextColor(Color.parseColor("#FFFFFF"));
+            nameTv.setTextColor(Color.parseColor("#ECECEF"));
             nameTv.setTextSize(13f);
-            nameTv.setTypeface(null, Typeface.BOLD);
+            nameTv.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             TextView pkgTv = new TextView(this);
             pkgTv.setText(app.packageName);
             pkgTv.setTextColor(Color.parseColor("#71717A"));
@@ -2128,7 +2141,7 @@ public class MainActivity extends Activity {
         lastStorageGranted = storageOk;
         if (settingsStorageBadge != null) {
             settingsStorageBadge.setText(storageOk
-                ? "Storage access: ● Granted ✓ (/root/shared active)"
+                ? "Storage access: ● Granted ✓ (/sdcard/PocketAGY active)"
                 : "Storage access: ● Not granted (tap below to enable)");
             settingsStorageBadge.setTextColor(Color.parseColor(storageOk ? "#10B981" : "#FBBF24"));
         }
@@ -2187,8 +2200,8 @@ public class MainActivity extends Activity {
         b.setMinimumHeight(0);
         b.setPadding(dp(6), 0, dp(6), 0);
         b.setSingleLine(true);
-        b.setTextColor(Color.parseColor("#E2E8F0"));
-        b.setBackground(pillDrawable("#121218", "#26FFFFFF", 12));
+        b.setTextColor(Color.parseColor("#9CA3AF"));
+        b.setBackground(pillDrawable("#141418", "#232328", 10));
         b.setOnClickListener(listener);
         return b;
     }
@@ -2196,13 +2209,13 @@ public class MainActivity extends Activity {
     private void styleChip(Button b, boolean selected) {
         if (b == null) return;
         if (selected) {
-            b.setTextColor(Color.parseColor("#FFFFFF"));
-            b.setTypeface(null, Typeface.BOLD);
-            b.setBackground(pillDrawable("#8B5CF6", "#A78BFA", 12));
+            b.setTextColor(Color.parseColor("#ECECEF"));
+            b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            b.setBackground(pillDrawable("#23232B", "#3F3F4A", 10));
         } else {
-            b.setTextColor(Color.parseColor("#A1A1AA"));
+            b.setTextColor(Color.parseColor("#9CA3AF"));
             b.setTypeface(null, Typeface.NORMAL);
-            b.setBackground(pillDrawable("#0A0A0A", "#1AFFFFFF", 12));
+            b.setBackground(pillDrawable("#141418", "#232328", 10));
         }
     }
 
@@ -2516,12 +2529,49 @@ public class MainActivity extends Activity {
 
     private void updateDaemonUi(boolean isRunning) {
         if (devicePillBtn != null) {
-            devicePillBtn.setText("● " + getDeviceName());
-            devicePillBtn.setTextColor(Color.parseColor(isRunning ? "#34D399" : "#94A3B8"));
+            setDevicePillState(isRunning ? "#34D399" : "#71717A", getDeviceName());
         }
         if (settingsView != null && settingsView.getVisibility() == View.VISIBLE) {
             refreshSettingsStatus();
         }
+    }
+
+    private void setDevicePillState(String dotColorHex, String deviceName) {
+        String text = "● " + deviceName;
+        SpannableString span = new SpannableString(text);
+        span.setSpan(new ForegroundColorSpan(Color.parseColor(dotColorHex)),
+            0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        span.setSpan(new ForegroundColorSpan(Color.parseColor("#D4D4D8")),
+            1, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        devicePillBtn.setText(span);
+    }
+
+    private Button makeGhostIconBtn(String glyph) {
+        Button b = new Button(this);
+        b.setText(glyph);
+        b.setAllCaps(false);
+        b.setTextSize(15f);
+        b.setMinWidth(0);
+        b.setMinimumWidth(0);
+        b.setMinHeight(0);
+        b.setMinimumHeight(0);
+        b.setPadding(0, 0, 0, 0);
+        b.setTextColor(Color.parseColor("#9CA3AF"));
+        GradientDrawable pressed = new GradientDrawable();
+        pressed.setColor(Color.parseColor("#1E1E24"));
+        pressed.setCornerRadius(dp(8));
+        GradientDrawable idle = new GradientDrawable();
+        idle.setColor(Color.TRANSPARENT);
+        idle.setCornerRadius(dp(8));
+        StateListDrawable bg = new StateListDrawable();
+        bg.addState(new int[]{android.R.attr.state_pressed}, pressed);
+        bg.addState(new int[]{}, idle);
+        b.setBackground(bg);
+        b.setStateListAnimator(null);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(32), dp(32));
+        lp.leftMargin = dp(4);
+        b.setLayoutParams(lp);
+        return b;
     }
 
     private void openInCustomTab(String url) {
@@ -2530,7 +2580,7 @@ public class MainActivity extends Activity {
             Bundle extras = new Bundle();
             extras.putBinder("android.support.customtabs.extra.SESSION", null);
             i.putExtras(extras);
-            i.putExtra("android.support.customtabs.extra.TOOLBAR_COLOR", Color.parseColor("#0A0A0A"));
+            i.putExtra("android.support.customtabs.extra.TOOLBAR_COLOR", Color.parseColor("#111114"));
             startActivity(i);
         } catch (Exception e) {
             Toast.makeText(this, "No browser available", Toast.LENGTH_SHORT).show();
@@ -2574,7 +2624,7 @@ public class MainActivity extends Activity {
         cm.setAcceptCookie(true);
         cm.setAcceptThirdPartyCookies(wv, true);
 
-        wv.setBackgroundColor(Color.parseColor("#030303"));
+        wv.setBackgroundColor(Color.parseColor("#0B0B0D"));
         wv.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -2598,6 +2648,12 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 hideHubLoadingOverlay();
+                injectMobileDexCss(view);
+            }
+
+            @Override
+            public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
+                super.doUpdateVisitedHistory(view, url, isReload);
                 injectMobileDexCss(view);
             }
         });
@@ -2647,9 +2703,9 @@ public class MainActivity extends Activity {
             "    var st = document.createElement('style');" +
             "    st.id = 'pocket-agy-ux';" +
             "    st.textContent = " +
-            "      'html, body { overscroll-behavior-y: contain; -webkit-tap-highlight-color: rgba(139,92,246,0.18); }' +" +
+            "      'html, body { overscroll-behavior-y: contain; -webkit-tap-highlight-color: rgba(236,236,239,0.14); }' +" +
             "      '::-webkit-scrollbar { width: 6px; height: 6px; }' +" +
-            "      '::-webkit-scrollbar-thumb { background: rgba(139,92,246,0.35); border-radius: 99px; }' +" +
+            "      '::-webkit-scrollbar-thumb { background: rgba(236,236,239,0.22); border-radius: 99px; }' +" +
             "      '@media (max-width: 600px) { button, [role=\"button\"] { touch-action: manipulation; } }';" +
             "    document.head.appendChild(st);" +
             "  }" +
@@ -2672,6 +2728,127 @@ public class MainActivity extends Activity {
             "      };" +
             "    }" +
             "  }" +
+            "  if(!window.__pocketAgyEnterHooked){" +
+            "    window.__pocketAgyEnterHooked = true;" +
+            "    function insertNewline(el){" +
+            "      if(!el) return;" +
+            "      if(el.tagName === 'TEXTAREA'){" +
+            "        var start = typeof el.selectionStart === 'number' ? el.selectionStart : el.value.length;" +
+            "        var end = typeof el.selectionEnd === 'number' ? el.selectionEnd : start;" +
+            "        var nextVal = el.value.slice(0, start) + '\\n' + el.value.slice(end);" +
+            "        var desc = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value');" +
+            "        if(desc && desc.set){ desc.set.call(el, nextVal); } else { el.value = nextVal; }" +
+            "        try { el.selectionStart = el.selectionEnd = start + 1; } catch(_){}" +
+            "        el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertLineBreak', data: '\\n' }));" +
+            "        return;" +
+            "      }" +
+            "      if(el.isContentEditable){" +
+            "        var ok = false;" +
+            "        try { ok = document.execCommand('insertLineBreak'); } catch(_){}" +
+            "        if(!ok){ try { document.execCommand('insertText', false, '\\n'); } catch(_){} }" +
+            "      }" +
+            "    }" +
+            "    function dispatchSyntheticEnter(el, isShift){" +
+            "      var init = { key:'Enter', code:'Enter', keyCode:13, which:13, shiftKey:!!isShift, bubbles:true, cancelable:true };" +
+            "      var kd = new KeyboardEvent('keydown', init);" +
+            "      try { Object.defineProperty(kd, '__pocketSynthetic', { value: true }); } catch(_){ kd.__pocketSynthetic = true; }" +
+            "      var notCanceled = el.dispatchEvent(kd);" +
+            "      var ku = new KeyboardEvent('keyup', init);" +
+            "      try { Object.defineProperty(ku, '__pocketSynthetic', { value: true }); } catch(_){ ku.__pocketSynthetic = true; }" +
+            "      el.dispatchEvent(ku);" +
+            "      return !notCanceled;" +
+            "    }" +
+            "    function isVisible(n){" +
+            "      if(!n) return false;" +
+            "      var r = n.getBoundingClientRect();" +
+            "      return r.width > 0 && r.height > 0;" +
+            "    }" +
+            "    function findSendButton(el){" +
+            "      var node = el;" +
+            "      for(var d=0; d<8 && node && node!==document.body; d++){" +
+            "        node = node.parentElement;" +
+            "        if(!node) break;" +
+            "        var btn = node.querySelector(" +
+            "          'button[type=\"submit\"], button[aria-label*=\"send\" i], button[aria-label*=\"submit\" i], ' +" +
+            "          'button[aria-label*=\"enviar\" i], button[title*=\"send\" i], button[title*=\"submit\" i], ' +" +
+            "          'button[data-testid*=\"send\" i], [role=\"button\"][aria-label*=\"send\" i]');" +
+            "        if(btn && isVisible(btn)) return btn;" +
+            "      }" +
+            "      return null;" +
+            "    }" +
+            "    function findOpenMenuOption(){" +
+            "      var sels = [" +
+            "        '[role=\"listbox\"] [role=\"option\"][aria-selected=\"true\"]'," +
+            "        '[role=\"listbox\"] [aria-selected=\"true\"]'," +
+            "        '[role=\"menu\"] [role=\"menuitem\"][data-highlighted]'," +
+            "        '[role=\"menu\"] [role=\"menuitem\"]:focus'," +
+            "        '[data-radix-popper-content-wrapper] [aria-selected=\"true\"]'," +
+            "        '[data-radix-popper-content-wrapper] [data-highlighted]'" +
+            "      ];" +
+            "      for(var i=0; i<sels.length; i++){" +
+            "        var opt = document.querySelector(sels[i]);" +
+            "        if(opt && isVisible(opt)) return opt;" +
+            "      }" +
+            "      return null;" +
+            "    }" +
+            "    window.__pocketAgyKeyEnter = function(isShift){" +
+            "      var el = document.activeElement;" +
+            "      if(!el || el === document.body){" +
+            "        el = document.querySelector('textarea, [contenteditable=\"true\"]');" +
+            "        if(!el) return;" +
+            "        el.focus();" +
+            "      }" +
+            "      if(el.closest && el.closest('.xterm, .monaco-editor, .cm-editor, .CodeMirror, [data-terminal]')){" +
+            "        if(!dispatchSyntheticEnter(el, isShift) && (el.tagName==='TEXTAREA' || el.isContentEditable)){" +
+            "          insertNewline(el);" +
+            "        }" +
+            "        return;" +
+            "      }" +
+            "      if(!isShift){" +
+            "        var menuOpt = findOpenMenuOption();" +
+            "        if(menuOpt){ menuOpt.click(); return; }" +
+            "      }" +
+            "      if(el.tagName==='BUTTON' || el.tagName==='A' || el.getAttribute('role')==='button'){" +
+            "        if(!isShift) el.click();" +
+            "        return;" +
+            "      }" +
+            "      if(el.tagName==='INPUT'){" +
+            "        if(!isShift){" +
+            "          var h = dispatchSyntheticEnter(el, false);" +
+            "          if(!h && el.form && el.form.requestSubmit){ try { el.form.requestSubmit(); } catch(_){} }" +
+            "        }" +
+            "        return;" +
+            "      }" +
+            "      if(el.tagName==='TEXTAREA' || el.isContentEditable){" +
+            "        if(isShift){" +
+            "          if(!dispatchSyntheticEnter(el, true)){ insertNewline(el); }" +
+            "          return;" +
+            "        }" +
+            "        var sendBtn = findSendButton(el);" +
+            "        if(sendBtn){" +
+            "          var dis = !!sendBtn.disabled || sendBtn.getAttribute('aria-disabled')==='true';" +
+            "          if(!dis) sendBtn.click();" +
+            "          return;" +
+            "        }" +
+            "        if(dispatchSyntheticEnter(el, false)) return;" +
+            "        var form = el.closest ? el.closest('form') : null;" +
+            "        if(form && form.requestSubmit){ try { form.requestSubmit(); return; } catch(_){} }" +
+            "        insertNewline(el);" +
+            "        return;" +
+            "      }" +
+            "      dispatchSyntheticEnter(el, isShift);" +
+            "    };" +
+            "    document.addEventListener('keydown', function(e){" +
+            "      if(e.__pocketSynthetic || e.isComposing) return;" +
+            "      if(e.key !== 'Enter' || e.ctrlKey || e.altKey || e.metaKey) return;" +
+            "      var el = document.activeElement;" +
+            "      if(!el || (el.tagName !== 'TEXTAREA' && !el.isContentEditable)) return;" +
+            "      if(el.closest && el.closest('.xterm, .monaco-editor, .cm-editor, .CodeMirror, [data-terminal]')) return;" +
+            "      e.preventDefault();" +
+            "      e.stopImmediatePropagation();" +
+            "      window.__pocketAgyKeyEnter(!!e.shiftKey);" +
+            "    }, true);" +
+            "  }" +
             "})();";
         view.evaluateJavascript(js, null);
     }
@@ -2683,8 +2860,8 @@ public class MainActivity extends Activity {
     private LinearLayout makeCard() {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(pillDrawable("#0A0A0A", "#1AFFFFFF", 20));
-        card.setPadding(dp(18), dp(16), dp(18), dp(16));
+        card.setBackground(pillDrawable("#151519", "#24242A", 14));
+        card.setPadding(dp(16), dp(14), dp(16), dp(14));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = dp(14);
@@ -2695,9 +2872,9 @@ public class MainActivity extends Activity {
     private TextView makeCardTitle(String t) {
         TextView tv = new TextView(this);
         tv.setText(t);
-        tv.setTextColor(Color.parseColor("#FFFFFF"));
-        tv.setTextSize(17f);
-        tv.setTypeface(Typeface.SERIF, Typeface.BOLD);
+        tv.setTextColor(Color.parseColor("#ECECEF"));
+        tv.setTextSize(15.5f);
+        tv.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         tv.setPadding(0, dp(2), 0, dp(4));
         return tv;
     }
@@ -2705,8 +2882,8 @@ public class MainActivity extends Activity {
     private TextView makeCardDesc(String t) {
         TextView tv = new TextView(this);
         tv.setText(t);
-        tv.setTextColor(Color.parseColor("#A1A1AA"));
-        tv.setTextSize(13f);
+        tv.setTextColor(Color.parseColor("#9CA3AF"));
+        tv.setTextSize(12.5f);
         tv.setPadding(0, 0, 0, dp(10));
         return tv;
     }
@@ -2724,11 +2901,11 @@ public class MainActivity extends Activity {
         Button b = new Button(this);
         b.setText(t);
         b.setAllCaps(false);
-        b.setTextColor(Color.parseColor("#030303"));
+        b.setTextColor(Color.parseColor("#0B0B0D"));
         b.setTypeface(null, Typeface.BOLD);
-        b.setBackground(pillDrawable("#FFFFFF", "#FFFFFF", 99));
+        b.setBackground(pillDrawable("#ECECEF", "#ECECEF", 10));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(46));
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(44));
         lp.topMargin = dp(10);
         b.setLayoutParams(lp);
         return b;
@@ -2738,10 +2915,10 @@ public class MainActivity extends Activity {
         Button b = new Button(this);
         b.setText(t);
         b.setAllCaps(false);
-        b.setTextColor(Color.parseColor("#FFFFFF"));
-        b.setBackground(pillDrawable("#0E0E12", "#26FFFFFF", 16));
+        b.setTextColor(Color.parseColor("#ECECEF"));
+        b.setBackground(pillDrawable("#1E1E24", "#2C2C34", 10));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(46));
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(44));
         lp.topMargin = dp(8);
         b.setLayoutParams(lp);
         return b;
@@ -2752,17 +2929,18 @@ public class MainActivity extends Activity {
         b.setText(t);
         b.setAllCaps(false);
         b.setTextSize(12f);
+        b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         b.setMinWidth(0);
         b.setMinimumWidth(0);
         b.setMinHeight(0);
         b.setMinimumHeight(0);
-        b.setTextColor(Color.parseColor("#FFFFFF"));
-        b.setBackground(pillDrawable("#121216", "#26FFFFFF", 99));
+        b.setTextColor(Color.parseColor("#ECECEF"));
+        b.setBackground(pillDrawable("#1A1A1F", "#2C2C34", 10));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, dp(34));
+            ViewGroup.LayoutParams.WRAP_CONTENT, dp(30));
         lp.leftMargin = dp(6);
         b.setLayoutParams(lp);
-        b.setPadding(dp(11), 0, dp(11), 0);
+        b.setPadding(dp(10), 0, dp(10), 0);
         return b;
     }
 
@@ -2770,10 +2948,10 @@ public class MainActivity extends Activity {
         EditText et = new EditText(this);
         et.setHint(hint);
         et.setHintTextColor(Color.parseColor("#71717A"));
-        et.setTextColor(Color.parseColor("#FFFFFF"));
+        et.setTextColor(Color.parseColor("#ECECEF"));
         et.setTextSize(13f);
         et.setSingleLine(true);
-        et.setBackground(pillDrawable("#050507", "#26FFFFFF", 12));
+        et.setBackground(pillDrawable("#1A1A20", "#2C2C34", 10));
         et.setPadding(dp(14), dp(12), dp(14), dp(12));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -2796,6 +2974,9 @@ public class MainActivity extends Activity {
 
     private void applyResponsiveLayout() {
         boolean compact = getResources().getConfiguration().screenWidthDp < 540;
+        if (brandMarkView != null) {
+            brandMarkView.setVisibility(compact ? View.GONE : View.VISIBLE);
+        }
         if (brandTitleText != null) {
             brandTitleText.setVisibility(compact ? View.GONE : View.VISIBLE);
         }
@@ -2825,8 +3006,13 @@ public class MainActivity extends Activity {
             filesHeaderBtn.setPadding(dp(compact ? 8 : 10), 0, dp(compact ? 8 : 10), 0);
         }
         if (settingsHeaderBtn != null) {
-            settingsHeaderBtn.setText(compact ? "⚙" : getString(R.string.top_settings));
-            settingsHeaderBtn.setPadding(dp(compact ? 8 : 10), 0, dp(compact ? 8 : 10), 0);
+            settingsHeaderBtn.setText("⚙");
+            settingsHeaderBtn.setTextSize(15f);
+            LinearLayout.LayoutParams sLp = (LinearLayout.LayoutParams) settingsHeaderBtn.getLayoutParams();
+            sLp.width = dp(32);
+            sLp.height = dp(32);
+            settingsHeaderBtn.setPadding(0, 0, 0, 0);
+            settingsHeaderBtn.setLayoutParams(sLp);
         }
 
         int hPad = compact ? dp(16) : Math.max(dp(24), (getResources().getDisplayMetrics().widthPixels * 18) / 100);

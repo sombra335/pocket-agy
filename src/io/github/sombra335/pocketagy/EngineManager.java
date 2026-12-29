@@ -154,6 +154,16 @@ public class EngineManager {
                 Os.symlink(sharedTarget.getAbsolutePath(), sharedLink.getAbsolutePath());
             } catch (Exception ignored) {}
         }
+
+        // Ensure native/bin/bash shim exists so agy's run_command tool never fails with
+        // `exec: "bash": executable file not found in $PATH` on bare-metal Android.
+        File bashShim = new File(binDir, "bash");
+        if (!bashShim.exists() || !bashShim.canExecute()) {
+            try {
+                writeText(bashShim, "#!/system/bin/sh\nexec /system/bin/sh \"$@\"\n");
+                bashShim.setExecutable(true, false);
+            } catch (Exception ignored) {}
+        }
         migrateLegacyProotTokenIfNeeded(ctx);
     }
 
@@ -191,6 +201,7 @@ public class EngineManager {
         }
         String nativePath = binDir.getAbsolutePath() + ":/system/bin:/system/xbin:/vendor/bin:/apex/com.android.runtime/bin";
         env.put("PATH", nativePath);
+        env.put("SHELL", new File(binDir, "bash").getAbsolutePath());
         env.put("BROWSER", new File(binDir, "xdg-open").getAbsolutePath());
         pb.redirectErrorStream(true);
         return pb;
@@ -439,6 +450,11 @@ public class EngineManager {
         File openAlias = new File(getBinDir(ctx), "open");
         writeText(openAlias, xdgScript);
         openAlias.setExecutable(true, false);
+
+        // Native bash shim -> /system/bin/sh so agy's run_command tool works natively on bare-metal Android
+        File bashShim = new File(getBinDir(ctx), "bash");
+        writeText(bashShim, "#!/system/bin/sh\nexec /system/bin/sh \"$@\"\n");
+        bashShim.setExecutable(true, false);
     }
 
     public static void installAndroidSkills(Context ctx) throws Exception {
@@ -616,9 +632,9 @@ public class EngineManager {
 
         StringBuilder block = new StringBuilder();
         block.append(startMarker).append("\n");
-        block.append("# Pocket AGY v2.0 — On-Device Android & DeX Host Identity\n\n");
+        block.append("# Pocket AGY v2.2 — On-Device Android & DeX Host Identity\n\n");
         block.append("## Who You Are & Your Environment\n");
-        block.append("- You are running inside **Pocket AGY v2.0** directly on this Android device using Google's official bare-metal Android ARM64 `agy` binary (zero Ubuntu, zero `proot` overhead).\n");
+        block.append("- You are running inside **Pocket AGY v2.2** directly on this Android device using Google's official bare-metal Android ARM64 `agy` binary (zero Ubuntu, zero `proot` overhead).\n");
         block.append("- **Device Name:** `").append(safeName).append("` · **Hardware:** ").append(mfg).append(" `").append(model).append("` (`").append(abi).append("`) · **OS:** Android ").append(release).append(" (API ").append(sdk).append(")\n");
         block.append("- **Workspace Paths:** `$HOME` (persistent agent home), `$TMPDIR` (temp files — never write `/tmp`), and `/sdcard/PocketAGY` (symlinked at `$HOME/shared`, user-visible shared folder).\n");
         block.append("- **Host Capabilities:** Local Desktop Hub (`127.0.0.1:4400`), optional PC Remote Access, Built-in Command Runner, Multi-Agent Swarms (`/teamwork`), `xdg-open <url>` to launch the Android browser, and a DPI-calibrated per-display Screen Control Frame.\n\n");

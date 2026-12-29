@@ -32,8 +32,8 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * Built-in ARM64 Linux & Self-ADB Command Runner for Pocket AGY v2.0.
- * Executes arbitrary bash, git, python, agy, and adb commands inside the local proot container
+ * Built-in Native Android ARM64 & Self-ADB Command Runner for Pocket AGY v2.2.
+ * Executes bare-metal sh, toybox, curl, agy, and adb commands directly on Android
  * with live output streaming, command history (hardware Up/Down on DeX), and quick-action chips.
  */
 public class TerminalSheetHelper {
@@ -76,7 +76,7 @@ public class TerminalSheetHelper {
 
         LinearLayout root = new LinearLayout(activity);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackground(pill("#07070B", "#26FFFFFF", 20));
+        root.setBackground(pill("#111114", "#232328", 16));
         root.setPadding(dp(14), dp(12), dp(14), dp(14));
 
         // Top Header
@@ -140,7 +140,7 @@ public class TerminalSheetHelper {
 
         // Monospace output console
         consoleScroll = new ScrollView(activity);
-        consoleScroll.setBackground(pill("#030305", "#1F2937", 12));
+        consoleScroll.setBackground(pill("#0B0B0D", "#232328", 10));
         consoleScroll.setPadding(dp(10), dp(10), dp(10), dp(10));
 
         consoleView = new TextView(activity);
@@ -167,14 +167,14 @@ public class TerminalSheetHelper {
         inputBar.setLayoutParams(ibLp);
 
         cmdInput = new EditText(activity);
-        cmdInput.setHint("$ command (e.g. adb devices, git status, agy -p 'hi')");
+        cmdInput.setHint("$ command (e.g. adb devices, agy usage, ls $HOME/shared)");
         cmdInput.setHintTextColor(Color.parseColor("#71717A"));
-        cmdInput.setTextColor(Color.parseColor("#FFFFFF"));
+        cmdInput.setTextColor(Color.parseColor("#ECECEF"));
         cmdInput.setTextSize(13f);
         cmdInput.setTypeface(Typeface.MONOSPACE);
         cmdInput.setSingleLine(true);
         cmdInput.setImeOptions(EditorInfo.IME_ACTION_SEND);
-        cmdInput.setBackground(pill("#050507", "#26FFFFFF", 12));
+        cmdInput.setBackground(pill("#1A1A20", "#2C2C34", 10));
         cmdInput.setPadding(dp(12), dp(10), dp(12), dp(10));
         cmdInput.setOnEditorActionListener((v, actionId, event) -> {
             if (actionId == EditorInfo.IME_ACTION_SEND
