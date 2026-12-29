@@ -4,7 +4,7 @@
 
 **Desktop Antigravity Hub on Android & Samsung DeX — 100% Native, Zero Ubuntu, Zero PC.**
 
-[![Download v2.0.0](https://img.shields.io/badge/Download-v2.0.0%20APK-8B5CF6?style=for-the-badge)](https://github.com/sombra335/pocket-agy/releases/latest)
+[![Download v2.1.0](https://img.shields.io/badge/Download-v2.1.0%20APK-8B5CF6?style=for-the-badge)](https://github.com/sombra335/pocket-agy/releases/latest)
 [![Website](https://img.shields.io/badge/Website-Live%20Site-06B6D4?style=for-the-badge)](https://sombra335.github.io/pocket-agy/)
 [![Android](https://img.shields.io/badge/Android-8.0%2B%20ARM64-10B981?style=for-the-badge&logo=android&logoColor=white)](https://github.com/sombra335/pocket-agy)
 [![License](https://img.shields.io/badge/GPLv3-Open%20Source-334155?style=for-the-badge)](LICENSE)
@@ -36,6 +36,7 @@
 - **100% Bare-Metal Native Android ARM64** — Runs Google's official Android Bionic `agy` binary + native `adb` directly via `/system/bin/linker64`. **No Ubuntu, no `proot`, no Termux.**
 - **Full Desktop Hub + Zero-Friction UX** — Local `agy --hub` (`:4400`) with 1-tap Cloud switch, auto-open Google Sign-In (`xdg-open`), live **`5h · 7d` quota pill**, **`Ctrl+V` & Android keyboard image/screenshot paste**, and **in-app GitHub Auto-Updater**.
 - **Zero-PC Phone & DeX Control** — Inline notification Wireless ADB pairing, DPI-calibrated glowing control border that auto-suspends before screenshots/UI dumps, safe-corner Stop pill, and App Access Control allowlist.
+- **20 Languages + Quality-of-Life Polish** — Native localization for the 20 most popular languages (auto-detecting system language + in-app selector), double-tap Back exit protection, long-press hard reload, haptic feedback, keep-screen-awake toggle, and automatic custom skill import from `/sdcard/PocketAGY/skills/`.
 - **6 Built-in Android Skills + Safe `GEMINI.md`** — Pre-installs 6 Android/DeX/Swarm skills and auto-teaches the agent its full capabilities while preserving your own custom `GEMINI.md` rules.
 
 ---

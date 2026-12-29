@@ -525,6 +525,44 @@ public class EngineManager {
         writeText(new File(skillsRoot, "android-dex-workspace/SKILL.md"), dexWorkspaceSkill);
         writeText(new File(skillsRoot, "android-command-runner/SKILL.md"), commandRunnerSkill);
         writeText(new File(skillsRoot, "android-agent-swarms/SKILL.md"), agentSwarmsSkill);
+
+        // Auto-import any custom or community skills dropped into /sdcard/PocketAGY/skills/
+        importSharedCustomSkills(ctx, skillsRoot);
+    }
+
+    /**
+     * Imports user/community skills from /sdcard/PocketAGY/skills/<skill-name>/ into
+     * $HOME/.gemini/config/skills/ automatically on install and daemon startup.
+     */
+    public static void importSharedCustomSkills(Context ctx, File destSkillsRoot) {
+        try {
+            File sharedSkills = new File(getSharedStorageDir(), "skills");
+            if (!sharedSkills.exists() || !sharedSkills.isDirectory()) return;
+            File[] entries = sharedSkills.listFiles();
+            if (entries == null) return;
+            for (File entry : entries) {
+                if (!entry.isDirectory()) continue;
+                String name = entry.getName();
+                if (name.startsWith(".")) continue;
+                copyDirectoryRecursive(entry, new File(destSkillsRoot, name));
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private static void copyDirectoryRecursive(File src, File dst) throws Exception {
+        if (src.isDirectory()) {
+            if (!dst.exists()) dst.mkdirs();
+            File[] children = src.listFiles();
+            if (children != null) {
+                for (File child : children) {
+                    if (".git".equals(child.getName())) continue;
+                    copyDirectoryRecursive(child, new File(dst, child.getName()));
+                }
+            }
+        } else if (src.isFile()) {
+            if (dst.getParentFile() != null) dst.getParentFile().mkdirs();
+            copyFile(src, dst);
+        }
     }
 
     public static void syncCliSettings(

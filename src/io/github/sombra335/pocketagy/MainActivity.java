@@ -35,9 +35,11 @@ import android.text.TextWatcher;
 import android.util.Base64;
 import android.view.DragEvent;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -78,8 +80,39 @@ public class MainActivity extends Activity {
     private static final String KEY_STOP_ON_EXIT = "stop_on_exit";
     private static final String KEY_ADB_PORT = "adb_port";
     private static final String KEY_SEEN_TOUR = "seen_quickstart_v2";
+    private static final String KEY_APP_LANG = "app_language";
+    private static final String KEY_KEEP_SCREEN_ON = "keep_screen_on";
     private static final int REQ_FILE_CHOOSER = 2001;
     private static final int REQ_NOTIF_PERM = 2002;
+
+    private static final String[][] LANGUAGES = new String[][] {
+        { "auto", "Auto (System)" },
+        { "en", "English" },
+        { "es", "Español" },
+        { "zh", "中文 (简体)" },
+        { "hi", "हिन्दी" },
+        { "ar", "العربية" },
+        { "pt", "Português" },
+        { "fr", "Français" },
+        { "ru", "Русский" },
+        { "ja", "日本語" },
+        { "de", "Deutsch" },
+        { "ko", "한국어" },
+        { "in", "Bahasa Indonesia" },
+        { "tr", "Türkçe" },
+        { "vi", "Tiếng Việt" },
+        { "it", "Italiano" },
+        { "pl", "Polski" },
+        { "uk", "Українська" },
+        { "nl", "Nederlands" },
+        { "th", "ไทย" },
+        { "bn", "বাংলা" }
+    };
+
+    private long lastBackPressedMs = 0L;
+    private long lastUsageFetchMs = 0L;
+    private Switch settingsKeepScreenSwitch;
+    private Button settingsLangBtn;
 
     private SharedPreferences prefs;
     private LinearLayout rootLayout;
@@ -223,9 +256,26 @@ public class MainActivity extends Activity {
     };
 
     @Override
+    protected void attachBaseContext(Context newBase) {
+        SharedPreferences p = newBase.getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        String lang = p.getString(KEY_APP_LANG, "auto");
+        if (lang != null && !"auto".equals(lang) && !lang.isEmpty()) {
+            java.util.Locale loc = new java.util.Locale(lang);
+            java.util.Locale.setDefault(loc);
+            Configuration cfg = new Configuration(newBase.getResources().getConfiguration());
+            cfg.setLocale(loc);
+            cfg.setLayoutDirection(loc);
+            super.attachBaseContext(newBase.createConfigurationContext(cfg));
+            return;
+        }
+        super.attachBaseContext(newBase);
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        applyKeepScreenOnPref();
 
         if (!prefs.contains(KEY_DEVICE_NAME)) {
             prefs.edit().putString(KEY_DEVICE_NAME, EngineManager.getDefaultDeviceName(this)).apply();
@@ -477,8 +527,12 @@ public class MainActivity extends Activity {
 
         // Smart Clipboard Paste button (tap: auto image/latest-screenshot/text; long-press: force latest screenshot)
         pasteHeaderBtn = makeHeaderBtn("📋");
-        pasteHeaderBtn.setOnClickListener(v -> pasteLatestFromClipboard(false));
+        pasteHeaderBtn.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            pasteLatestFromClipboard(false);
+        });
         pasteHeaderBtn.setOnLongClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
             pasteLatestFromClipboard(true);
             return true;
         });
@@ -486,17 +540,24 @@ public class MainActivity extends Activity {
 
         // Shared Files button on top bar
         filesHeaderBtn = makeHeaderBtn("📁");
-        filesHeaderBtn.setOnClickListener(v -> openSharedFolder());
+        filesHeaderBtn.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            openSharedFolder();
+        });
         bar.addView(filesHeaderBtn);
 
         // DeX compact top actions (on Phone these live in the minimal 3-button bottom bar)
         termHeaderBtn = makeHeaderBtn(">_");
-        termHeaderBtn.setOnClickListener(v -> terminalSheet.show());
+        termHeaderBtn.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            terminalSheet.show();
+        });
         bar.addView(termHeaderBtn);
 
         reloadHeaderBtn = makeHeaderBtn("↻");
         reloadHeaderBtn.setTextSize(14f);
         reloadHeaderBtn.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
             if (isLocalHubMode() && DaemonService.getCurrentHubUrl() == null) {
                 startDaemonService();
                 loadActiveWorkspaceTarget();
@@ -504,10 +565,18 @@ public class MainActivity extends Activity {
                 webView.reload();
             }
         });
+        reloadHeaderBtn.setOnLongClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            hardReloadWorkspace();
+            return true;
+        });
         bar.addView(reloadHeaderBtn);
 
         settingsHeaderBtn = makeHeaderBtn("⚙");
-        settingsHeaderBtn.setOnClickListener(v -> openSettingsView());
+        settingsHeaderBtn.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            openSettingsView();
+        });
         bar.addView(settingsHeaderBtn);
 
         workspaceView.addView(bar, new LinearLayout.LayoutParams(
@@ -544,7 +613,7 @@ public class MainActivity extends Activity {
         hubLoadingOverlay.addView(spinner);
 
         hubLoadingTitle = new TextView(this);
-        hubLoadingTitle.setText("Starting Local Desktop Hub…");
+        hubLoadingTitle.setText(getString(R.string.hub_loading_title));
         hubLoadingTitle.setTextColor(Color.parseColor("#FFFFFF"));
         hubLoadingTitle.setTextSize(18f);
         hubLoadingTitle.setTypeface(Typeface.SERIF, Typeface.BOLD);
@@ -553,13 +622,13 @@ public class MainActivity extends Activity {
         hubLoadingOverlay.addView(hubLoadingTitle);
 
         hubLoadingSub = new TextView(this);
-        hubLoadingSub.setText("Booting native Android ARM64 Hub on 127.0.0.1:" + DaemonService.HUB_PORT);
+        hubLoadingSub.setText(getString(R.string.hub_loading_sub, DaemonService.HUB_PORT));
         hubLoadingSub.setTextColor(Color.parseColor("#94A3B8"));
         hubLoadingSub.setTextSize(12.5f);
         hubLoadingSub.setGravity(Gravity.CENTER);
         hubLoadingOverlay.addView(hubLoadingSub);
 
-        Button fallbackCloudBtn = makeSecondaryBtn("Open Cloud Workspace Instead");
+        Button fallbackCloudBtn = makeSecondaryBtn(getString(R.string.btn_fallback_cloud));
         fallbackCloudBtn.setOnClickListener(v -> toggleWorkspaceMode());
         LinearLayout.LayoutParams fcLp = new LinearLayout.LayoutParams(dp(250), dp(42));
         fcLp.topMargin = dp(18);
@@ -599,16 +668,73 @@ public class MainActivity extends Activity {
         dock.setPadding(dp(8), dp(6), dp(8), dp(8));
         dock.setGravity(Gravity.CENTER_VERTICAL);
 
-        dock.addView(makeDockBtn(">_ Terminal", v -> terminalSheet.show()), chipLp(true));
-        dock.addView(makeDockBtn("⌘ Commands", v -> showQuickCommandsDialog()), chipLp(true));
-        dock.addView(makeDockBtn("↻ Reload", v -> {
+        dock.addView(makeDockBtn(getString(R.string.dock_terminal), v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            terminalSheet.show();
+        }), chipLp(true));
+        dock.addView(makeDockBtn(getString(R.string.dock_commands), v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            showQuickCommandsDialog();
+        }), chipLp(true));
+        Button dockReload = makeDockBtn(getString(R.string.dock_reload), v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
             if (webView != null) webView.reload();
-        }), chipLp(false));
+        });
+        dockReload.setOnLongClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            hardReloadWorkspace();
+            return true;
+        });
+        dock.addView(dockReload, chipLp(false));
         return dock;
+    }
+
+    private void hardReloadWorkspace() {
+        if (webView != null) {
+            webView.clearCache(true);
+            webView.reload();
+            Toast.makeText(this, getString(R.string.toast_hard_reload), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void applyKeepScreenOnPref() {
+        if (prefs != null && prefs.getBoolean(KEY_KEEP_SCREEN_ON, false)) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        } else {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
+    }
+
+    private String getLanguageDisplayName(String code) {
+        for (String[] pair : LANGUAGES) {
+            if (pair[0].equals(code)) return pair[1];
+        }
+        return LANGUAGES[0][1];
+    }
+
+    private void showLanguagePickerDialog() {
+        String[] labels = new String[LANGUAGES.length];
+        String current = prefs.getString(KEY_APP_LANG, "auto");
+        int checked = 0;
+        for (int i = 0; i < LANGUAGES.length; i++) {
+            labels[i] = LANGUAGES[i][1];
+            if (LANGUAGES[i][0].equals(current)) checked = i;
+        }
+        new AlertDialog.Builder(this)
+            .setTitle(getString(R.string.label_language))
+            .setSingleChoiceItems(labels, checked, (d, which) -> {
+                String chosen = LANGUAGES[which][0];
+                prefs.edit().putString(KEY_APP_LANG, chosen).apply();
+                d.dismiss();
+                recreate();
+            })
+            .setNegativeButton(getString(R.string.btn_back), null)
+            .show();
     }
 
     private void fetchUsageAsync(final boolean showToast) {
         if (!EngineManager.isEngineInstalled(this) || !EngineManager.isLoggedIn(this)) return;
+        lastUsageFetchMs = System.currentTimeMillis();
         new Thread(() -> {
             try {
                 String raw = EngineManager.runNativeAndCapture(this, "agy usage --json 2>/dev/null || true");
@@ -1043,7 +1169,7 @@ public class MainActivity extends Activity {
         LinearLayout container = onboardingContainer;
 
         TextView badge = new TextView(this);
-        badge.setText("POCKET AGY v2.0 · PHONE & SAMSUNG DEX");
+        badge.setText(getString(R.string.welcome_badge));
         badge.setTextColor(Color.parseColor("#A78BFA"));
         badge.setTextSize(11f);
         badge.setTypeface(null, Typeface.BOLD);
@@ -1052,7 +1178,7 @@ public class MainActivity extends Activity {
         container.addView(badge);
 
         TextView title = new TextView(this);
-        title.setText("Welcome to Pocket AGY");
+        title.setText(getString(R.string.welcome_title));
         title.setTextColor(Color.parseColor("#F8FAFC"));
         title.setTextSize(26f);
         title.setTypeface(Typeface.SERIF, Typeface.BOLD);
@@ -1061,7 +1187,7 @@ public class MainActivity extends Activity {
         container.addView(title);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("Desktop-grade local ARM64 Hub, Swarms & Zero-PC phone control for " + getDeviceName());
+        subtitle.setText(getString(R.string.welcome_subtitle, getDeviceName()));
         subtitle.setTextColor(Color.parseColor("#94A3B8"));
         subtitle.setTextSize(13.5f);
         subtitle.setGravity(Gravity.CENTER);
@@ -1070,8 +1196,8 @@ public class MainActivity extends Activity {
 
         // Quickstart / Tools row on Onboarding
         LinearLayout quickRow = makeChipRow();
-        Button tourBtn = makeChipBtn("🧭 60s Quickstart Tour", v -> quickstartTour.show(null));
-        Button previewSettingsBtn = makeChipBtn("⚙ Settings & Overlay", v -> openSettingsView());
+        Button tourBtn = makeChipBtn(getString(R.string.btn_quickstart_tour), v -> quickstartTour.show(null));
+        Button previewSettingsBtn = makeChipBtn(getString(R.string.btn_settings_overlay), v -> openSettingsView());
         quickRow.addView(tourBtn, chipLp(true));
         quickRow.addView(previewSettingsBtn, chipLp(false));
         LinearLayout.LayoutParams qrLp = (LinearLayout.LayoutParams) quickRow.getLayoutParams();
@@ -1080,8 +1206,8 @@ public class MainActivity extends Activity {
 
         // Card 1: Engine Installation
         LinearLayout card1 = makeCard();
-        card1.addView(makeCardTitle("1. Native Android ARM64 Engine"));
-        card1.addView(makeCardDesc("Downloads Google's official bare-metal Android ARM64 agy binary (SHA-512 verified), native ADB, and 6 Android Skills. Zero Ubuntu, zero proot, zero Termux — 10x faster!"));
+        card1.addView(makeCardTitle(getString(R.string.card_engine_title)));
+        card1.addView(makeCardDesc(getString(R.string.card_engine_desc)));
 
         setupProgress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         setupProgress.setMax(100);
@@ -1092,23 +1218,23 @@ public class MainActivity extends Activity {
         card1.addView(setupProgress, pLp);
 
         setupStatusText = new TextView(this);
-        setupStatusText.setText("Ready for native bare-metal install (~90 MB, 15s)");
+        setupStatusText.setText(getString(R.string.engine_ready_status));
         setupStatusText.setTextColor(Color.parseColor("#A78BFA"));
         setupStatusText.setTextSize(12f);
         setupStatusText.setPadding(0, dp(6), 0, dp(10));
         card1.addView(setupStatusText);
 
-        installEngineBtn = makePrimaryBtn("Install Engine");
+        installEngineBtn = makePrimaryBtn(getString(R.string.btn_install_engine));
         installEngineBtn.setOnClickListener(v -> runEngineInstall());
         card1.addView(installEngineBtn);
         container.addView(card1);
 
         // Card 2: Google Account Sign-In
         LinearLayout card2 = makeCard();
-        card2.addView(makeCardTitle("2. Sign in with Google"));
-        card2.addView(makeCardDesc("Opens Google Sign-In using your phone's browser so you can pick your existing account in one tap, then paste the code below."));
+        card2.addView(makeCardTitle(getString(R.string.card_signin_title)));
+        card2.addView(makeCardDesc(getString(R.string.card_signin_desc)));
 
-        cliLoginBtn = makePrimaryBtn("Sign in with Google");
+        cliLoginBtn = makePrimaryBtn(getString(R.string.btn_signin_google));
         cliLoginBtn.setOnClickListener(v -> startCliLogin());
         card2.addView(cliLoginBtn);
 
@@ -1124,7 +1250,7 @@ public class MainActivity extends Activity {
         authCodeRow.setVisibility(View.GONE);
         authCodeInput = makeInput("Paste authorization code or callback URL");
         authCodeRow.addView(authCodeInput);
-        submitAuthBtn = makePrimaryBtn("Verify Login");
+        submitAuthBtn = makePrimaryBtn(getString(R.string.btn_verify_login));
         submitAuthBtn.setOnClickListener(v -> submitAuthCode());
         authCodeRow.addView(submitAuthBtn);
         card2.addView(authCodeRow);
@@ -1132,18 +1258,14 @@ public class MainActivity extends Activity {
 
         // Card 3: Wireless ADB Tutorial (Optional)
         LinearLayout card3 = makeCard();
-        card3.addView(makeCardTitle("3. Phone & DeX Control (Wireless ADB) — Optional"));
-        card3.addView(makeCardDesc(
-            "Let Pocket AGY tap, type, capture screenshots, and automate Samsung DeX with zero PC:\n" +
-            "• Tap 'Start Wireless Pairing' below -> enable Wireless debugging -> Pair with code.\n" +
-            "• Pull down your notification shade and type the 6-digit code inline."
-        ));
-        Button devBtn = makeSecondaryBtn("Start Wireless Pairing");
+        card3.addView(makeCardTitle(getString(R.string.card_adb_title)));
+        card3.addView(makeCardDesc(getString(R.string.card_adb_desc)));
+        Button devBtn = makeSecondaryBtn(getString(R.string.btn_start_pairing));
         devBtn.setOnClickListener(v -> openDeveloperOptions());
         card3.addView(devBtn);
         container.addView(card3);
 
-        finishSetupBtn = makePrimaryBtn("Launch Desktop Hub Workspace");
+        finishSetupBtn = makePrimaryBtn(getString(R.string.btn_launch_workspace));
         finishSetupBtn.setOnClickListener(v -> refreshMode());
         LinearLayout.LayoutParams fLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
@@ -1167,14 +1289,14 @@ public class MainActivity extends Activity {
         topBar.setPadding(dp(14), dp(10), dp(14), dp(10));
         topBar.setGravity(Gravity.CENTER_VERTICAL);
 
-        Button backBtn = makeHeaderBtn("← Back");
+        Button backBtn = makeHeaderBtn(getString(R.string.btn_back));
         LinearLayout.LayoutParams backLp = (LinearLayout.LayoutParams) backBtn.getLayoutParams();
         backLp.leftMargin = 0;
         backBtn.setOnClickListener(v -> closeSettingsView());
         topBar.addView(backBtn);
 
         TextView title = new TextView(this);
-        title.setText("Settings");
+        title.setText(getString(R.string.settings_title));
         title.setTextColor(Color.parseColor("#FFFFFF"));
         title.setTextSize(18f);
         title.setTypeface(Typeface.SERIF, Typeface.BOLD);
@@ -1196,10 +1318,10 @@ public class MainActivity extends Activity {
         tabBar.setOrientation(LinearLayout.HORIZONTAL);
         tabBar.setBackgroundColor(Color.parseColor("#0A0A0A"));
         tabBar.setPadding(dp(14), dp(8), dp(14), dp(10));
-        tabAgentBtn = makeChipBtn("Agent", v -> selectSettingsTab(0));
-        tabOverlayBtn = makeChipBtn("Overlay", v -> selectSettingsTab(1));
-        tabAppsBtn = makeChipBtn("Apps", v -> selectSettingsTab(2));
-        tabAdbBtn = makeChipBtn("ADB & Files", v -> selectSettingsTab(3));
+        tabAgentBtn = makeChipBtn(getString(R.string.tab_agent), v -> selectSettingsTab(0));
+        tabOverlayBtn = makeChipBtn(getString(R.string.tab_overlay), v -> selectSettingsTab(1));
+        tabAppsBtn = makeChipBtn(getString(R.string.tab_apps), v -> selectSettingsTab(2));
+        tabAdbBtn = makeChipBtn(getString(R.string.tab_adb), v -> selectSettingsTab(3));
         tabBar.addView(tabAgentBtn, chipLp(true));
         tabBar.addView(tabOverlayBtn, chipLp(true));
         tabBar.addView(tabAppsBtn, chipLp(true));
@@ -1216,7 +1338,7 @@ public class MainActivity extends Activity {
 
         // Card 1: Device & Agent
         cardAgent = makeCard();
-        cardAgent.addView(makeCardTitle("Device, Workspace & Agent"));
+        cardAgent.addView(makeCardTitle(getString(R.string.card_device_title)));
 
         LinearLayout statusRow = new LinearLayout(this);
         statusRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -1235,27 +1357,43 @@ public class MainActivity extends Activity {
         statusRow.addView(settingsAgentToggleBtn);
         cardAgent.addView(statusRow);
 
-        cardAgent.addView(makeFieldLabel("Workspace UI Engine"));
+        cardAgent.addView(makeFieldLabel(getString(R.string.label_workspace_engine)));
         LinearLayout wsRow = makeChipRow();
-        wsModeHubBtn = makeChipBtn("⚡ Local Desktop Hub", v -> setWorkspaceModePref("hub"));
-        wsModeCloudBtn = makeChipBtn("☁ Cloud Web", v -> setWorkspaceModePref("cloud"));
+        wsModeHubBtn = makeChipBtn(getString(R.string.btn_local_hub), v -> setWorkspaceModePref("hub"));
+        wsModeCloudBtn = makeChipBtn(getString(R.string.btn_cloud_web), v -> setWorkspaceModePref("cloud"));
         wsRow.addView(wsModeHubBtn, chipLp(true));
         wsRow.addView(wsModeCloudBtn, chipLp(false));
         cardAgent.addView(wsRow);
 
+        cardAgent.addView(makeFieldLabel(getString(R.string.label_language)));
+        settingsLangBtn = makeSecondaryBtn("🌐 " + getLanguageDisplayName(prefs.getString(KEY_APP_LANG, "auto")));
+        settingsLangBtn.setOnClickListener(v -> showLanguagePickerDialog());
+        cardAgent.addView(settingsLangBtn);
+
         settingsRemotePcSwitch = new Switch(this);
-        settingsRemotePcSwitch.setText("Keep PC Remote Access active in background");
+        settingsRemotePcSwitch.setText(getString(R.string.switch_remote_pc));
         settingsRemotePcSwitch.setTextColor(Color.parseColor("#CBD5E1"));
         settingsRemotePcSwitch.setTextSize(13f);
         settingsRemotePcSwitch.setPadding(0, dp(12), 0, dp(4));
         cardAgent.addView(settingsRemotePcSwitch);
 
-        cardAgent.addView(makeFieldLabel("Device Name (shown in Antigravity workspace)"));
+        settingsKeepScreenSwitch = new Switch(this);
+        settingsKeepScreenSwitch.setText(getString(R.string.switch_keep_screen_on));
+        settingsKeepScreenSwitch.setTextColor(Color.parseColor("#CBD5E1"));
+        settingsKeepScreenSwitch.setTextSize(13f);
+        settingsKeepScreenSwitch.setPadding(0, dp(8), 0, dp(4));
+        settingsKeepScreenSwitch.setOnCheckedChangeListener((b, checked) -> {
+            prefs.edit().putBoolean(KEY_KEEP_SCREEN_ON, checked).apply();
+            applyKeepScreenOnPref();
+        });
+        cardAgent.addView(settingsKeepScreenSwitch);
+
+        cardAgent.addView(makeFieldLabel(getString(R.string.label_device_name)));
         settingsNameInput = makeInput("Device Name");
         cardAgent.addView(settingsNameInput);
 
         settingsStopSwitch = new Switch(this);
-        settingsStopSwitch.setText("Stop agent when closing app (PC mode)");
+        settingsStopSwitch.setText(getString(R.string.switch_stop_on_exit));
         settingsStopSwitch.setTextColor(Color.parseColor("#CBD5E1"));
         settingsStopSwitch.setTextSize(13f);
         settingsStopSwitch.setPadding(0, dp(12), 0, dp(8));
@@ -1266,11 +1404,11 @@ public class MainActivity extends Activity {
         settingsBatteryBadge.setPadding(0, dp(4), 0, dp(4));
         cardAgent.addView(settingsBatteryBadge);
 
-        settingsBatteryBtn = makeSecondaryBtn("Disable Android Battery Kill (Recommended)");
+        settingsBatteryBtn = makeSecondaryBtn(getString(R.string.btn_disable_battery_kill));
         settingsBatteryBtn.setOnClickListener(v -> requestIgnoreBatteryOptimizations());
         cardAgent.addView(settingsBatteryBtn);
 
-        Button saveDeviceBtn = makePrimaryBtn("Save & Restart Agent");
+        Button saveDeviceBtn = makePrimaryBtn(getString(R.string.btn_save_restart));
         saveDeviceBtn.setOnClickListener(v -> {
             String newName = settingsNameInput.getText().toString().trim();
             if (newName.isEmpty()) newName = EngineManager.getDefaultDeviceName(this);
@@ -1549,65 +1687,73 @@ public class MainActivity extends Activity {
 
         // Card 4: Auto-Accept & Agent Permissions
         cardPerms = makeCard();
-        cardPerms.addView(makeCardTitle("Permissions & Auto-Accept"));
-        cardPerms.addView(makeCardDesc(
-            "Choose whether Pocket AGY runs actions automatically or asks you first."
-        ));
+        cardPerms.addView(makeCardTitle(getString(R.string.card_perms_title)));
+        cardPerms.addView(makeCardDesc(getString(R.string.card_perms_desc)));
 
         LinearLayout presetRow = makeChipRow();
-        Button handsFreeBtn = makeChipBtn("Hands-Free (Auto)", v -> applyPermissionPreset(true));
-        Button safePresetBtn = makeChipBtn("Safe (Ask First)", v -> applyPermissionPreset(false));
+        Button handsFreeBtn = makeChipBtn(getString(R.string.btn_hands_free), v -> applyPermissionPreset(true));
+        Button safePresetBtn = makeChipBtn(getString(R.string.btn_safe_preset), v -> applyPermissionPreset(false));
         presetRow.addView(handsFreeBtn, chipLp(true));
         presetRow.addView(safePresetBtn, chipLp(false));
         cardPerms.addView(presetRow);
 
         settingsAcceptEditsSwitch = new Switch(this);
-        settingsAcceptEditsSwitch.setText("Auto-accept file edits");
+        settingsAcceptEditsSwitch.setText(getString(R.string.switch_accept_edits));
         settingsAcceptEditsSwitch.setTextColor(Color.parseColor("#CBD5E1"));
         settingsAcceptEditsSwitch.setTextSize(13f);
         settingsAcceptEditsSwitch.setPadding(0, dp(12), 0, dp(6));
         cardPerms.addView(settingsAcceptEditsSwitch);
 
         settingsAutoArtifactsSwitch = new Switch(this);
-        settingsAutoArtifactsSwitch.setText("Auto-proceed plans & artifacts");
+        settingsAutoArtifactsSwitch.setText(getString(R.string.switch_auto_artifacts));
         settingsAutoArtifactsSwitch.setTextColor(Color.parseColor("#CBD5E1"));
         settingsAutoArtifactsSwitch.setTextSize(13f);
         settingsAutoArtifactsSwitch.setPadding(0, dp(6), 0, dp(6));
         cardPerms.addView(settingsAutoArtifactsSwitch);
 
         settingsAllowOutsideSwitch = new Switch(this);
-        settingsAllowOutsideSwitch.setText("Allow file access outside workspace");
+        settingsAllowOutsideSwitch.setText(getString(R.string.switch_allow_outside));
         settingsAllowOutsideSwitch.setTextColor(Color.parseColor("#CBD5E1"));
         settingsAllowOutsideSwitch.setTextSize(13f);
         settingsAllowOutsideSwitch.setPadding(0, dp(6), 0, dp(10));
         cardPerms.addView(settingsAllowOutsideSwitch);
 
-        Button applyPermsBtn = makePrimaryBtn("Save & Sync Agent + 6 Skills");
+        Button applyPermsBtn = makePrimaryBtn(getString(R.string.btn_sync_agent));
         applyPermsBtn.setOnClickListener(v -> applyCliSettingsNow());
         cardPerms.addView(applyPermsBtn);
         content.addView(cardPerms);
 
         // Card 5: Help, Quickstart, Updates & Account
         cardMore = makeCard();
-        cardMore.addView(makeCardTitle("Quickstart, Updates & Account"));
+        cardMore.addView(makeCardTitle(getString(R.string.card_updates_title)));
 
-        Button updateCheckBtn = makePrimaryBtn("↻ Check for App Updates (v" + appUpdater.getCurrentVersionName() + ")");
+        Button updateCheckBtn = makePrimaryBtn(getString(R.string.btn_check_updates, appUpdater.getCurrentVersionName()));
         updateCheckBtn.setOnClickListener(v -> appUpdater.checkForUpdates(false));
         cardMore.addView(updateCheckBtn);
 
-        Button tourSettingsBtn = makeSecondaryBtn("🧭 Open Interactive Quickstart Tour");
+        Button tourSettingsBtn = makeSecondaryBtn(getString(R.string.btn_open_tour));
         tourSettingsBtn.setOnClickListener(v -> quickstartTour.show(null));
         cardMore.addView(tourSettingsBtn);
 
-        Button openTermSettingsBtn = makeSecondaryBtn(">_ Open Built-in Command Runner");
+        Button openTermSettingsBtn = makeSecondaryBtn(getString(R.string.btn_open_terminal));
         openTermSettingsBtn.setOnClickListener(v -> terminalSheet.show());
         cardMore.addView(openTermSettingsBtn);
 
-        Button logsBtn = makeSecondaryBtn("View Agent & Hub Logs");
+        Button copyHubUrlBtn = makeSecondaryBtn(getString(R.string.btn_copy_hub_url));
+        copyHubUrlBtn.setOnClickListener(v -> {
+            String url = DaemonService.getCurrentHubUrl();
+            if (url == null || url.isEmpty()) url = "http://127.0.0.1:" + DaemonService.HUB_PORT;
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("Pocket AGY Hub", url));
+            Toast.makeText(this, "Copied: " + url, Toast.LENGTH_SHORT).show();
+        });
+        cardMore.addView(copyHubUrlBtn);
+
+        Button logsBtn = makeSecondaryBtn(getString(R.string.btn_view_logs));
         logsBtn.setOnClickListener(v -> showLogsDialog());
         cardMore.addView(logsBtn);
 
-        Button setupBtn = makeSecondaryBtn("Setup Wizard (Switch Account / Reinstall)");
+        Button setupBtn = makeSecondaryBtn(getString(R.string.btn_setup_wizard));
         setupBtn.setOnClickListener(v -> {
             closeSettingsView();
             workspaceView.setVisibility(View.GONE);
@@ -1633,6 +1779,12 @@ public class MainActivity extends Activity {
         settingsNameInput.setText(getDeviceName());
         settingsStopSwitch.setChecked(prefs.getBoolean(KEY_STOP_ON_EXIT, true));
         settingsRemotePcSwitch.setChecked(prefs.getBoolean(DaemonService.KEY_ENABLE_REMOTE_PC, true));
+        if (settingsKeepScreenSwitch != null) {
+            settingsKeepScreenSwitch.setChecked(prefs.getBoolean(KEY_KEEP_SCREEN_ON, false));
+        }
+        if (settingsLangBtn != null) {
+            settingsLangBtn.setText("🌐 " + getLanguageDisplayName(prefs.getString(KEY_APP_LANG, "auto")));
+        }
         String savedPort = prefs.getString(KEY_ADB_PORT, "5555").replaceAll("[^0-9]", "");
         if (savedPort.isEmpty() || savedPort.length() > 5) {
             savedPort = "5555";
@@ -1663,6 +1815,10 @@ public class MainActivity extends Activity {
         lastStorageGranted = nowStorage;
         if (settingsView != null && settingsView.getVisibility() == View.VISIBLE) {
             refreshOverlayAndCliUi();
+        }
+        if (workspaceView != null && workspaceView.getVisibility() == View.VISIBLE
+                && (System.currentTimeMillis() - lastUsageFetchMs) > 60_000L) {
+            fetchUsageAsync(false);
         }
     }
 
@@ -2210,13 +2366,13 @@ public class MainActivity extends Activity {
         boolean loggedIn = EngineManager.isLoggedIn(this);
         if (installed) {
             setupProgress.setProgress(100);
-            setupStatusText.setText("Engine installed ✓");
+            setupStatusText.setText(getString(R.string.engine_installed));
             setupStatusText.setTextColor(Color.parseColor("#34D399"));
-            installEngineBtn.setText("Reinstall Engine");
+            installEngineBtn.setText(getString(R.string.btn_reinstall_engine));
         }
         cliLoginBtn.setEnabled(installed);
         if (loggedIn) {
-            cliLoginBtn.setText("Signed in ✓ (Switch Account)");
+            cliLoginBtn.setText(getString(R.string.btn_signed_in));
         }
         finishSetupBtn.setEnabled(installed && loggedIn);
         finishSetupBtn.setAlpha(installed && loggedIn ? 1.0f : 0.45f);
@@ -2661,15 +2817,15 @@ public class MainActivity extends Activity {
             modeSwitchPillBtn.setPadding(dp(compact ? 8 : 10), 0, dp(compact ? 8 : 10), 0);
         }
         if (pasteHeaderBtn != null) {
-            pasteHeaderBtn.setText(compact ? "📋" : "📋 Paste");
+            pasteHeaderBtn.setText(compact ? "📋" : getString(R.string.top_paste));
             pasteHeaderBtn.setPadding(dp(compact ? 8 : 10), 0, dp(compact ? 8 : 10), 0);
         }
         if (filesHeaderBtn != null) {
-            filesHeaderBtn.setText(compact ? "📁" : "📁 Files");
+            filesHeaderBtn.setText(compact ? "📁" : getString(R.string.top_files));
             filesHeaderBtn.setPadding(dp(compact ? 8 : 10), 0, dp(compact ? 8 : 10), 0);
         }
         if (settingsHeaderBtn != null) {
-            settingsHeaderBtn.setText(compact ? "⚙" : "⚙ Settings");
+            settingsHeaderBtn.setText(compact ? "⚙" : getString(R.string.top_settings));
             settingsHeaderBtn.setPadding(dp(compact ? 8 : 10), 0, dp(compact ? 8 : 10), 0);
         }
 
@@ -2712,6 +2868,14 @@ public class MainActivity extends Activity {
             closeSettingsView();
         } else if (workspaceView != null && workspaceView.getVisibility() == View.VISIBLE && webView.canGoBack()) {
             webView.goBack();
+        } else if (workspaceView != null && workspaceView.getVisibility() == View.VISIBLE) {
+            long now = System.currentTimeMillis();
+            if (now - lastBackPressedMs < 2000L) {
+                super.onBackPressed();
+            } else {
+                lastBackPressedMs = now;
+                Toast.makeText(this, getString(R.string.toast_press_back_again), Toast.LENGTH_SHORT).show();
+            }
         } else {
             super.onBackPressed();
         }
